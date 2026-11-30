@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { BedDouble, Bath, CalendarDays, Camera, ImageOff, MapPin, Ruler, Users } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
@@ -8,6 +9,15 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 
 /**
+ * Width of the card photo at each screen size, for the browser's choice from
+ * the srcset. Fits the search, saved and map lists (1 column, then 2, then a
+ * filter sidebar, then 3 columns inside max-w-6xl). The home page passes its
+ * own (4 columns from lg).
+ */
+export const CARD_PHOTO_SIZES = "(min-width: 1280px) 280px, (min-width: 1024px) 480px, (min-width: 640px) 50vw, 100vw";
+const COMPACT_PHOTO_SIZES = "112px";
+
+/**
  * One ad in search results, on the home page and on the map. Shows only
  * what a visitor may see. Works in server and client components.
  */
@@ -16,6 +26,7 @@ export function ListingCard({
   areaLabel,
   compact = false,
   priority = false,
+  sizes = CARD_PHOTO_SIZES,
   className,
 }: {
   ad: SearchResult;
@@ -24,6 +35,8 @@ export function ListingCard({
   compact?: boolean;
   /** Load the photo straight away (first cards on the page). */
   priority?: boolean;
+  /** Photo width at each screen size (see CARD_PHOTO_SIZES). */
+  sizes?: string;
   className?: string;
 }) {
   const t = useTranslations("Search");
@@ -53,15 +66,16 @@ export function ListingCard({
       )}
     >
       {ad.cover_path ? (
-        // Served straight from Supabase Storage (already compressed).
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        // A smaller copy through Next.js image optimization (next.config.ts):
+        // phones get about 828px instead of the 1600px original.
+        <Image
           src={photoUrl(ad.cover_path)}
           alt=""
-          className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          fill
+          sizes={compact ? COMPACT_PHOTO_SIZES : sizes}
+          className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : undefined}
-          decoding="async"
         />
       ) : (
         <span className="flex size-full flex-col items-center justify-center gap-1 text-xs text-muted-foreground">

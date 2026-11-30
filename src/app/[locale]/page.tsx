@@ -7,12 +7,15 @@ import { getLocationTree } from "@/lib/data/locations";
 import { latestListings } from "@/lib/data/search";
 import { areaLabels, placeGroups } from "@/lib/search";
 import { EMPTY_FILTERS, searchHref } from "@/lib/validation/search";
-import { pageAlternates } from "@/lib/seo";
+import { openGraphFor, pageAlternates } from "@/lib/seo";
 import { absoluteUrl, SUPPORT_EMAIL } from "@/lib/site";
 import { JsonLd } from "@/components/seo/json-ld";
 import { Button } from "@/components/ui/button";
 import { HomeSearch } from "@/components/search/home-search";
 import { ListingCard } from "@/components/search/listing-card";
+
+/** Latest ads: 4 columns from lg inside max-w-6xl. */
+const HOME_CARD_SIZES = "(min-width: 1024px) 280px, (min-width: 640px) 50vw, 100vw";
 
 /** Areas people in Mirpur search most, linked from the home page. */
 const POPULAR_AREAS = [10018, 10001, 10002, 10010, 10011, 10012, 10004, 10005, 10013];
@@ -20,7 +23,21 @@ const LATEST_COUNT = 8;
 
 export async function generateMetadata({ params }: PageProps<"/[locale]">): Promise<Metadata> {
   const { locale } = await params;
-  return { alternates: pageAlternates(locale as "bn" | "en", "") };
+  const lang = locale as "bn" | "en";
+  const [t, tCommon] = await Promise.all([
+    getTranslations({ locale: lang, namespace: "Metadata" }),
+    getTranslations({ locale: lang, namespace: "Common" }),
+  ]);
+  return {
+    alternates: pageAlternates(lang, ""),
+    // Its own openGraph, so the home page also has og:url (the layout's has none).
+    openGraph: openGraphFor(lang, {
+      title: t("title"),
+      description: t("description"),
+      path: "",
+      siteName: tCommon("appName"),
+    }),
+  };
 }
 
 export default async function HomePage({ params }: PageProps<"/[locale]">) {
@@ -137,7 +154,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {latest.results.map((ad) => (
               <li key={ad.id} className="flex">
-                <ListingCard ad={ad} areaLabel={labels[ad.area_id] ?? ""} className="w-full" />
+                <ListingCard ad={ad} areaLabel={labels[ad.area_id] ?? ""} sizes={HOME_CARD_SIZES} className="w-full" />
               </li>
             ))}
           </ul>
