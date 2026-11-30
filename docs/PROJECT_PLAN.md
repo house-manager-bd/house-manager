@@ -198,7 +198,7 @@ Free-tier gotchas that affect this project (verify current limits on each provid
 - **Supabase's built-in email sender allows only a few emails per hour.** Sign-up confirmation emails will fail during testing with five people. Connect a free SMTP provider (for example Resend or Brevo) in F1.
 - **Supabase free storage is about 1 GB.** At about 1.5 MB per ad after compression, that is several hundred ads, enough for coursework.
 - **Vercel Hobby does not allow commercial use.** Move to a paid plan or another host before charging money.
-- **Vercel's image optimization has a monthly quota on Hobby.** Photos are already compressed, so serve them directly instead of through Next.js image optimization.
+- **Vercel's image optimization has a monthly quota on Hobby** (5,000 transformations, checked 2026-11-30). Photos are already compressed, so most pages serve them directly. Since 2026-11-30 only the listing cards use Next.js image optimization (a phone loaded the full 1600px cover, which held the live search page at 86 in PageSpeed); `next.config.ts` allows only our listing-photos folder, four widths, one quality and a 7 day cache, so each photo has few variants. Check Vercel, Usage, Image Optimization now and then; production needs a paid plan or small copies made at upload.
 - **The public OpenStreetMap tile servers do not allow heavy traffic.** Fine for coursework. Switch to a tile provider for production.
 - Supabase free allows two projects: use one for development and one for the demo.
 
