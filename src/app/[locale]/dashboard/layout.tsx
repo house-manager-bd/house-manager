@@ -43,8 +43,9 @@ export default async function DashboardLayout({
   return (
     // grid-cols-1 is minmax(0, 1fr): without it the single phone column grew
     // to the width of the menu strip (about 700px) and every page scrolled sideways.
-    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 py-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:py-10">
-      <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+    // H2: printing (a rent receipt) shows only the page itself, without the menu.
+    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 py-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:py-10 print:block print:max-w-none print:p-0">
+      <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start print:hidden">
         <DashboardNav
           mode={profile.default_mode}
           isAdmin={isAdminProfile(profile)}

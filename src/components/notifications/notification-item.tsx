@@ -11,8 +11,10 @@ import {
   DoorOpen,
   Eye,
   EyeOff,
+  FileX,
   Handshake,
   Inbox,
+  ReceiptText,
   Star,
   TimerOff,
   Undo2,
@@ -56,6 +58,8 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: Tone }> = {
   viewing_reminder: { icon: AlarmClock, tone: "offer" },
   viewing_slots_added: { icon: CalendarPlus, tone: "good" },
   tenancy_ended: { icon: DoorOpen, tone: "plain" },
+  rent_received: { icon: ReceiptText, tone: "good" },
+  rent_receipt_voided: { icon: FileX, tone: "bad" },
 };
 
 const TONE: Record<Tone, string> = {

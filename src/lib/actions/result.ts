@@ -204,6 +204,27 @@ export function dbErrorKey(error: { code?: string; message?: string } | null): E
       return "endDateInvalid";
     case "invalid_note":
       return "textTooLong";
+    // H2 rent ledger and receipts
+    case "month_invalid":
+      return "monthInvalid";
+    case "month_paid":
+      return "monthPaid";
+    case "advance_paid":
+      return "advancePaid";
+    case "amount_too_high":
+      return "amountTooHigh";
+    case "amount_invalid":
+      return "numberRange";
+    case "paid_date_invalid":
+      return "paidDateInvalid";
+    case "payment_method_required":
+      return "paymentMethodRequired";
+    case "invalid_reference":
+      return "textTooLong";
+    case "receipt_changed":
+      return "receiptChanged";
+    case "void_reason_required":
+      return "voidReasonRequired";
   }
   switch (error?.code) {
     case "23505":
