@@ -1,6 +1,6 @@
 "use client";
 
-import { DoorOpen, Megaphone, Pencil, Plus, Trash2 } from "lucide-react";
+import { DoorOpen, Megaphone, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -140,6 +140,21 @@ export function UnitsManager({
                         {t("markVacant")}
                       </Button>
                     ) : null}
+                    {/* H1: a unit rented through the site links to its tenancy (or, on a mess, its tenants). */}
+                    {unit.tenancyIds.length > 0 && (
+                      <Button asChild size="sm" variant="outline">
+                        <Link
+                          href={
+                            unit.tenancyIds.length === 1
+                              ? `/dashboard/tenancies/${unit.tenancyIds[0]}`
+                              : `/dashboard/tenants#unit-${unit.id}`
+                          }
+                        >
+                          <Users aria-hidden />
+                          {unit.tenancyIds.length === 1 ? t("viewTenancy") : t("viewTenants")}
+                        </Link>
+                      </Button>
+                    )}
                     <Button size="sm" variant="outline" onClick={() => setEditing(unit.id)} disabled={pending}>
                       <Pencil aria-hidden />
                       {t("editUnit")}

@@ -12,9 +12,24 @@ export type MyListing = ListingRow & {
   photoCount: number;
   /** F10: another ad (a draft too) holds the unit, so this one cannot be renewed or re-listed. */
   unitHeldByOther: boolean;
-  /** F10: a tenancy made on the site is active on the unit (it ends in House Manage). */
+  /**
+   * F10: tenancies made on the site fill the unit, so it cannot be re-listed
+   * until one ends (H1, on the tenancy's page). A mess room with beds free
+   * again can be re-listed while other tenants stay.
+   */
   unitHasTenancy: boolean;
 };
+
+/** H1: whether active tenancies fill a unit: any for a flat or room, every bed for a mess room. */
+function unitIsFull(
+  unit: { id: string; unit_kind: UnitRow["unit_kind"]; capacity: number } | null | undefined,
+  tenancies: { unit_id: string; members_count: number }[],
+) {
+  if (!unit) return false;
+  const mine = tenancies.filter((t) => t.unit_id === unit.id);
+  if (unit.unit_kind !== "mess_room") return mine.length > 0;
+  return mine.reduce((sum, t) => sum + t.members_count, 0) >= unit.capacity;
+}
 
 const OPEN: ListingRow["status"][] = ["draft", "pending_review", "active", "hidden"];
 
@@ -31,7 +46,7 @@ export async function getMyListings(userId: string): Promise<MyListing[]> {
   const unitIds = [...new Set(listings.map((l) => l.unit_id))];
   const { data: units } = await supabase
     .from("units")
-    .select("id, label, unit_kind, status, building_id")
+    .select("id, label, unit_kind, status, building_id, capacity")
     .in("id", unitIds);
   const buildingIds = [...new Set((units ?? []).map((u) => u.building_id))];
   const [{ data: buildings }, { data: photos }, { data: unitAds }, { data: tenancies }] = await Promise.all([
@@ -47,7 +62,7 @@ export async function getMyListings(userId: string): Promise<MyListing[]> {
       ),
     // F10: other ads on the same units (an ad by a caretaker or co-owner too).
     supabase.from("listings").select("id, unit_id, status").in("unit_id", unitIds).in("status", OPEN),
-    supabase.from("tenancies").select("unit_id").in("unit_id", unitIds).eq("status", "active"),
+    supabase.from("tenancies").select("unit_id, members_count").in("unit_id", unitIds).eq("status", "active"),
   ]);
 
   return listings.map((l) => {
@@ -61,7 +76,7 @@ export async function getMyListings(userId: string): Promise<MyListing[]> {
       coverPath: photos?.find((p) => p.listing_id === l.id && p.is_cover)?.storage_path ?? null,
       photoCount: photos?.filter((p) => p.listing_id === l.id).length ?? 0,
       unitHeldByOther: (unitAds ?? []).some((a) => a.unit_id === l.unit_id && a.id !== l.id),
-      unitHasTenancy: (tenancies ?? []).some((t) => t.unit_id === l.unit_id),
+      unitHasTenancy: unitIsFull(unit, tenancies ?? []),
     };
   });
 }
@@ -120,9 +135,10 @@ export async function getUnitHold(
   unitId: string,
 ): Promise<{ unitHeldByOther: boolean; unitHasTenancy: boolean }> {
   const supabase = await createClient();
-  const [{ data: others }, { data: tenancies }] = await Promise.all([
+  const [{ data: others }, { data: tenancies }, { data: unit }] = await Promise.all([
     supabase.from("listings").select("id").eq("unit_id", unitId).neq("id", listingId).in("status", OPEN),
-    supabase.from("tenancies").select("id").eq("unit_id", unitId).eq("status", "active").limit(1),
+    supabase.from("tenancies").select("unit_id, members_count").eq("unit_id", unitId).eq("status", "active"),
+    supabase.from("units").select("id, unit_kind, capacity").eq("id", unitId).maybeSingle(),
   ]);
-  return { unitHeldByOther: Boolean(others?.length), unitHasTenancy: Boolean(tenancies?.length) };
+  return { unitHeldByOther: Boolean(others?.length), unitHasTenancy: unitIsFull(unit, tenancies ?? []) };
 }

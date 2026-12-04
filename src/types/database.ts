@@ -330,6 +330,125 @@ export type TenancyRow = {
   ended_at: string | null;
   created_at: string;
   updated_at: string;
+  /** H1: when (Dhaka date) and why it ended, and who on the landlord side ended it. */
+  ended_on: string | null;
+  end_reason: TenancyEndReason | null;
+  end_note: string | null;
+  ended_by: string | null;
+};
+
+/** H1: why a tenancy ended (public.tenancies.end_reason). */
+export type TenancyEndReason =
+  | "moved_out"
+  | "agreement_ended"
+  | "mutual"
+  | "unpaid_rent"
+  | "owner_needs"
+  | "rule_breach"
+  | "never_moved_in"
+  | "other";
+
+/** H1: one row of public.managed_tenancies() (the Tenants page). */
+export type ManagedTenancyRow = {
+  id: string;
+  status: TenancyStatus;
+  request_id: string;
+  listing_id: string;
+  listing_title: string | null;
+  listing_type: ListingType;
+  building_id: string;
+  building_name: string;
+  area_id: number;
+  unit_id: string;
+  unit_label: string;
+  unit_kind: UnitKind;
+  floor_no: number | null;
+  tenant_id: string;
+  tenant_name: string;
+  tenant_avatar: string | null;
+  members_count: number;
+  household_type: HouseholdType;
+  start_date: string;
+  monthly_rent: number;
+  advance_amount: number;
+  created_at: string;
+  ended_on: string | null;
+  end_reason: TenancyEndReason | null;
+};
+
+/** H1: one row of public.my_tenancies() (My home). */
+export type MyTenancyRow = {
+  id: string;
+  status: TenancyStatus;
+  request_id: string;
+  listing_id: string;
+  listing_title: string | null;
+  listing_type: ListingType;
+  building_id: string;
+  building_name: string;
+  area_id: number;
+  unit_label: string;
+  unit_kind: UnitKind;
+  landlord_name: string | null;
+  members_count: number;
+  start_date: string;
+  monthly_rent: number;
+  created_at: string;
+  ended_on: string | null;
+  cover_path: string | null;
+};
+
+/** H1: public.tenancy_info(), one tenancy's page for the tenant or the landlord side. */
+export type TenancyInfoRow = {
+  id: string;
+  status: TenancyStatus;
+  my_side: "tenant" | "landlord";
+  request_id: string;
+  listing_id: string;
+  listing_title: string | null;
+  listing_type: ListingType;
+  listing_status: ListingStatus;
+  posted_as: PostedAs;
+  extra_rules: string | null;
+  cover_path: string | null;
+  unit_id: string;
+  unit_label: string;
+  unit_kind: UnitKind;
+  floor_no: number | null;
+  unit_status: UnitStatus;
+  building_id: string;
+  building_name: string;
+  area_id: number;
+  landmark: string | null;
+  house_no: string | null;
+  road_address: string | null;
+  house_rules: HouseRules | null;
+  landlord_id: string;
+  landlord_name: string | null;
+  landlord_avatar: string | null;
+  /** For the tenant: the ad's contact number (as on the request page since F8). */
+  landlord_phone: string | null;
+  tenant_id: string;
+  tenant_name: string | null;
+  tenant_avatar: string | null;
+  /** For the landlord side: the tenant's mobile number. */
+  tenant_phone: string | null;
+  household_type: HouseholdType;
+  occupation: string;
+  members_count: number;
+  start_date: string;
+  monthly_rent: number;
+  advance_amount: number;
+  created_at: string;
+  ended_on: string | null;
+  end_reason: TenancyEndReason | null;
+  end_note: string | null;
+  ended_at: string | null;
+  ended_by_name: string | null;
+  /** The landlord side can end it (active, and the member is not suspended). */
+  can_end: boolean;
+  /** Ended, and the ad can be re-listed now (F10 Re-list). */
+  can_relist: boolean;
 };
 
 /** F8: what a seeker shares on accepting an offer. Only the tenant and the landlord side read it. */
@@ -560,7 +679,9 @@ export type NotificationType =
   | "viewing_booked"
   | "viewing_cancelled"
   | "viewing_reminder"
-  | "viewing_slots_added";
+  | "viewing_slots_added"
+  // H1
+  | "tenancy_ended";
 
 /** What the triggers copy into a notification at that moment (F9). Each type uses some of it. */
 export type NotificationData = {
@@ -583,6 +704,11 @@ export type NotificationData = {
   changed?: boolean;
   /** viewing_cancelled: who cancelled. */
   by?: "member" | "landlord";
+  /** H1 tenancy_ended: the unit, the last day, the reason code and the tenancy (title holds the building's name). */
+  unit_label?: string;
+  ended_on?: string;
+  end_reason?: TenancyEndReason;
+  tenancy_id?: string;
 };
 
 export type NotificationRow = {
@@ -906,6 +1032,14 @@ export type Database = {
       request_viewings: { Args: { p_request_id: string }; Returns: RequestViewings | null };
       listing_viewing_slots: { Args: { p_listing_id: string }; Returns: ListingViewingSlotRow[] };
       my_upcoming_viewings: { Args: { p_limit?: number }; Returns: UpcomingViewingRow[] };
+      /** H1 tenancy pages. */
+      end_tenancy: {
+        Args: { p_tenancy_id: string; p_ended_on: string; p_reason: TenancyEndReason; p_note?: string | null };
+        Returns: undefined;
+      };
+      managed_tenancies: { Args: Record<string, never>; Returns: ManagedTenancyRow[] };
+      my_tenancies: { Args: Record<string, never>; Returns: MyTenancyRow[] };
+      tenancy_info: { Args: { p_tenancy_id: string }; Returns: TenancyInfoRow[] };
       can_manage_building: { Args: { p_building_id: string }; Returns: boolean };
       add_listing_photo: {
         Args: { p_listing_id: string; p_path: string; p_width: number; p_height: number; p_hash: string | null };

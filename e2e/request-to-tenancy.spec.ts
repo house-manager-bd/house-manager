@@ -168,6 +168,21 @@ test("a new ad becomes a confirmed tenancy", async ({ browser }) => {
     await expect(landlord.locator("main")).toContainText(T.Enums.listingStatus.rented);
   });
 
+  // H1: the tenancy stays active, so docs/testing/H1.md can start from it.
+  await test.step("the landlord finds the tenant on Tenants, the member finds My home", async () => {
+    await landlord.goto("/en/dashboard/tenants");
+    const building = landlord.getByTestId("tenants-building").filter({ hasText: `E2E ${id} House` });
+    await expect(building).toBeVisible();
+    await building.getByTestId("tenancy-row").first().click();
+    await landlord.waitForURL(/\/dashboard\/tenancies\//);
+    await expect(landlord.getByRole("heading", { level: 1 })).toContainText("2A");
+    await expect(landlord.getByRole("button", { name: T.Tenancy.endOpen, exact: true })).toBeVisible();
+
+    await seeker.goto("/en/dashboard/home");
+    await expect(seeker.getByTestId("tenancy-view").getByRole("heading", { level: 2 }).first()).toContainText(`E2E ${id} House`);
+    await expect(seeker.getByTestId("house-rules").or(seeker.getByText(T.Tenancy.noRules))).toBeVisible();
+  });
+
   await landlord.context().close();
   await seeker.context().close();
 });

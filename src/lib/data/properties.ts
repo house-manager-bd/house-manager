@@ -17,6 +17,8 @@ export type MyBuilding = BuildingRow & {
     openListing: Pick<ListingRow, "id" | "status" | "posted_by"> | null;
     /** F10: a tenancy made on the site is active on this unit. */
     hasTenancy: boolean;
+    /** H1: the active tenancies on this unit (one for a flat or room, several for a mess). */
+    tenancyIds: string[];
   })[];
 };
 
@@ -62,7 +64,7 @@ export async function getMyBuildings(userId: string): Promise<MyBuilding[]> {
           .select("id, status, posted_by, unit_id")
           .in("unit_id", unitIds)
           .in("status", [...OPEN_STATUSES]),
-        supabase.from("tenancies").select("unit_id").in("unit_id", unitIds).eq("status", "active"),
+        supabase.from("tenancies").select("id, unit_id").in("unit_id", unitIds).eq("status", "active"),
       ])
     : [{ data: [] }, { data: [] }];
 
@@ -77,6 +79,7 @@ export async function getMyBuildings(userId: string): Promise<MyBuilding[]> {
         ...u,
         openListing: listings?.find((l) => l.unit_id === u.id) ?? null,
         hasTenancy: (tenancies ?? []).some((t) => t.unit_id === u.id),
+        tenancyIds: (tenancies ?? []).filter((t) => t.unit_id === u.id).map((t) => t.id),
       })),
   }));
 }

@@ -8,6 +8,7 @@ import {
   CalendarClock,
   Handshake,
   Heart,
+  House,
   Inbox,
   Megaphone,
   MessagesSquare,
@@ -17,6 +18,7 @@ import {
   Sparkles,
   UserRoundPen,
   UserRoundPlus,
+  Users,
 } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
@@ -28,6 +30,7 @@ import { getMyBuildings } from "@/lib/data/properties";
 import { getInbox, getMyRequests } from "@/lib/data/requests";
 import { getSavedListings } from "@/lib/data/saved";
 import { getMyBuildingInvites } from "@/lib/data/team";
+import { getManagedTenancies, getMyActiveTenancyCount } from "@/lib/data/tenancies";
 import { getMyUpcomingViewings } from "@/lib/data/viewings";
 import { formatTime, formatVisitDayShort } from "@/lib/format";
 import { manageState } from "@/lib/listing-manage";
@@ -59,7 +62,7 @@ export default async function DashboardPage() {
   const newRequests = inbox.reduce((sum, row) => sum + row.pending_count, 0);
   // F8: offers the landlord side made that wait for the member's answer.
   const offersWaiting = inbox.reduce((sum, row) => sum + row.offered_count, 0);
-  const [myRequests, unreadMessages, invites, saved, tTeam, visits, tView, tEnum, locale] = await Promise.all([
+  const [myRequests, unreadMessages, invites, saved, tTeam, visits, tView, tEnum, locale, homes, tenancies] = await Promise.all([
     mode === "seek" ? getMyRequests() : Promise.resolve([]),
     getUnreadMessageCount(),
     // F10: caretaker invitations (both modes) and saved ads (seekers).
@@ -71,7 +74,11 @@ export default async function DashboardPage() {
     getTranslations("Viewing"),
     getTranslations("Enums"),
     getLocale(),
+    // H1: the member's own home (both modes) and, for landlords, their tenants.
+    getMyActiveTenancyCount(user.id),
+    mode === "host" ? getManagedTenancies() : Promise.resolve([]),
   ]);
+  const activeTenants = tenancies.filter((r) => r.status === "active").length;
   // F10: live ads in their last 7 days (the reminder comes 3 days before).
   const expiringAds = ads.filter((a) => manageState(a).expiringSoon).length;
   const openRequests = myRequests.filter((r) => (OPEN_STATUSES as readonly string[]).includes(r.status)).length;
@@ -158,6 +165,26 @@ export default async function DashboardPage() {
             <Button asChild>
               <Link href="/dashboard/properties#invites">
                 {tTeam("dashboardCardCta")}
+                <ArrowRight aria-hidden />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {homes > 0 && (
+        <Card className="border-primary/40 bg-primary/5" data-testid="dashboard-my-home">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <House className="size-5 text-primary" aria-hidden />
+              {t("myHomeCardTitle")}
+            </CardTitle>
+            <CardDescription>{t("myHomeCardBody", { count: homes })}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild>
+              <Link href="/dashboard/home">
+                {t("myHomeCardCta")}
                 <ArrowRight aria-hidden />
               </Link>
             </Button>
@@ -257,6 +284,10 @@ export default async function DashboardPage() {
                     {t("offersWaitingCount", { count: offersWaiting })}
                   </Link>
                 )}
+                <Link href="/dashboard/tenants" className="flex items-center gap-2 hover:underline">
+                  <Users className="size-4 text-muted-foreground" aria-hidden />
+                  {t("tenantsCount", { count: activeTenants })}
+                </Link>
                 {unreadLink}
               </div>
               <Button asChild className="w-fit">

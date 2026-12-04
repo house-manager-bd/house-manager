@@ -1,0 +1,53 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
+import { getCurrentUser } from "@/lib/auth";
+import { areaLabel, getLocationTree } from "@/lib/data/locations";
+import { getRequestNewestUnread } from "@/lib/data/notifications";
+import { getTenancyInfo } from "@/lib/data/tenancies";
+import { MarkRequestNotificationsRead } from "@/components/notifications/mark-request-read";
+import { TenancyView } from "@/components/tenancies/tenancy-view";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Tenancy");
+  return { title: t("pageTitle"), robots: { index: false } };
+}
+
+/**
+ * One tenancy (H1), for its tenant and its landlord side (the ad's poster
+ * and the building's managers). Everybody else gets "page not found",
+ * admins included: the page shows phone numbers and the exact address.
+ */
+export default async function TenancyPage({
+  params,
+  searchParams,
+}: PageProps<"/[locale]/dashboard/tenancies/[tenancyId]">) {
+  const [{ tenancyId }, { done }] = await Promise.all([params, searchParams]);
+  const [t, locale, user, tree, info] = await Promise.all([
+    getTranslations("Tenancy"),
+    getLocale(),
+    getCurrentUser(),
+    getLocationTree(),
+    getTenancyInfo(tenancyId),
+  ]);
+  if (!user || !info) notFound();
+  // The tenant opens the page the tenancy_ended notification points to; it
+  // carries the tenancy's request, so it is marked read here too.
+  const newestUnread = info.my_side === "tenant" ? await getRequestNewestUnread(info.request_id) : null;
+
+  return (
+    <>
+      {newestUnread && <MarkRequestNotificationsRead requestId={info.request_id} newest={newestUnread} />}
+      <TenancyView
+        info={info}
+        area={areaLabel(tree, info.area_id, locale)}
+        done={typeof done === "string" ? done : undefined}
+        back={
+          info.my_side === "tenant"
+            ? { href: "/dashboard/home", label: t("myHomeTitle") }
+            : { href: info.status === "active" ? "/dashboard/tenants" : "/dashboard/tenants?tab=ended", label: t("tenantsTitle") }
+        }
+      />
+    </>
+  );
+}
