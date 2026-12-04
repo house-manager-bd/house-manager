@@ -1,5 +1,5 @@
 import type { createTranslator } from "next-intl";
-import { formatDateTime, formatTaka, formatTime, formatVisitDay } from "@/lib/format";
+import { formatDate, formatDateTime, formatTaka, formatTime, formatVisitDay } from "@/lib/format";
 import type { NotificationData, NotificationRow, NotificationType } from "@/types/database";
 import type messages from "../../messages/en.json";
 
@@ -57,6 +57,7 @@ const KNOWN_TYPES: Record<NotificationType, true> = {
   viewing_cancelled: true,
   viewing_reminder: true,
   viewing_slots_added: true,
+  tenancy_ended: true,
 };
 
 /**
@@ -98,7 +99,8 @@ export type NotificationTextKey =
   | "viewingCancelledByLandlord"
   | "viewingReminderSeeker"
   | "viewingReminderLandlord"
-  | "viewingSlotsAdded";
+  | "viewingSlotsAdded"
+  | "tenancyEnded";
 
 type OneTextType = Exclude<
   NotificationType,
@@ -125,6 +127,7 @@ const TEXT_KEYS: Record<OneTextType, NotificationTextKey> = {
   caretaker_removed: "caretakerRemoved",
   caretaker_left: "caretakerLeft",
   viewing_slots_added: "viewingSlotsAdded",
+  tenancy_ended: "tenancyEnded",
 };
 
 export function notificationTextKey(type: NotificationType, data: NotificationData): NotificationTextKey {
@@ -140,9 +143,9 @@ export function notificationTextKey(type: NotificationType, data: NotificationDa
 /**
  * request: the request's page; ad: the public ad page; myAds: the poster's
  * ads (with the reason, or the Renew button); properties: My properties or
- * one building's page (F10 caretakers).
+ * one building's page (F10 caretakers); tenancy: the tenancy's page (H1).
  */
-export type NotificationTargetKind = "request" | "ad" | "myAds" | "properties";
+export type NotificationTargetKind = "request" | "ad" | "myAds" | "properties" | "tenancy";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -150,6 +153,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export function notificationTarget(
   n: Pick<NotificationRow, "type" | "request_id" | "listing_id"> & { data?: NotificationData | null },
 ): { href: string; kind: NotificationTargetKind } {
+  // H1: the tenancy's page, before its request's page.
+  if (n.type === "tenancy_ended" && n.data?.tenancy_id && UUID_RE.test(n.data.tenancy_id)) {
+    return { href: `/dashboard/tenancies/${n.data.tenancy_id}`, kind: "tenancy" };
+  }
   if (n.request_id) return { href: `/dashboard/requests/${n.request_id}`, kind: "request" };
   if ((n.type === "ad_approved" || n.type === "ad_restored") && n.listing_id) {
     return { href: `/ads/${n.listing_id}`, kind: "ad" };
@@ -173,7 +180,7 @@ export function notificationTarget(
 export function notificationValues(
   data: NotificationData,
   locale: string,
-  labels: { reason?: string; household?: string; member: string },
+  labels: { reason?: string; household?: string; member: string; endReason?: string },
 ): Record<string, string | number> {
   return {
     name: data.member_name?.trim() || labels.member,
@@ -186,6 +193,10 @@ export function notificationValues(
     day: data.starts_at ? formatVisitDay(data.starts_at, locale) : "",
     from: data.starts_at ? formatTime(data.starts_at, locale) : "",
     to: data.ends_at ? formatTime(data.ends_at, locale) : "",
+    // H1: the unit, the tenancy's last day and why it ended.
+    unit: data.unit_label?.trim() || "",
+    date: data.ended_on ? formatDate(data.ended_on, locale) : "",
+    endReason: labels.endReason ?? "",
   };
 }
 
@@ -216,6 +227,7 @@ export function describeNotification(
     reason: data.reason ? tEnum(`declineReason.${data.reason}`) : undefined,
     household: data.household_type ? tEnum(`householdType.${data.household_type}`) : undefined,
     member: t("member"),
+    endReason: data.end_reason ? tEnum(`tenancyEndReason.${data.end_reason}`) : undefined,
   });
   return {
     title: t(`types.${key}.title`),

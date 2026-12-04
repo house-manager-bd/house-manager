@@ -135,7 +135,13 @@
     "confirmedPlacesCount": "{count, plural, one {You rent # place through House Manager} other {You rent # places through House Manager}}",
     "offerBadge": "{count, plural, one {# offer} other {# offers}}",
     "savedCount": "{count, plural, =0 {No saved ads} one {# saved ad} other {# saved ads}}",
-    "expiringCount": "{count, plural, one {# ad expires within 7 days. Renew it from My ads.} other {# ads expire within 7 days. Renew them from My ads.}}"
+    "expiringCount": "{count, plural, one {# ad expires within 7 days. Renew it from My ads.} other {# ads expire within 7 days. Renew them from My ads.}}",
+    "tenants": "Tenants",
+    "myHome": "My home",
+    "tenantsCount": "{count, plural, =0 {No tenants yet} one {# tenant} other {# tenants}}",
+    "myHomeCardTitle": "My home",
+    "myHomeCardBody": "{count, plural, one {You rent a place through House Manager. See the rent, your landlord's number and the house rules.} other {You rent # places through House Manager. See the rent, your landlords' numbers and the house rules.}}",
+    "myHomeCardCta": "Open My home"
   },
   "Profile": {
     "title": "Your profile",
@@ -266,7 +272,9 @@
     "viewingStarted": "This visit has already started.",
     "viewingTaken": "Someone else just booked this time. Pick another one.",
     "viewingGone": "This visit time has changed meanwhile. Reload the page.",
-    "viewingChangeLimit": "You have changed your visit too often today. Try again tomorrow, or write to the landlord."
+    "viewingChangeLimit": "You have changed your visit too often today. Try again tomorrow, or write to the landlord.",
+    "tenancyChanged": "This tenancy has changed meanwhile. Reload the page.",
+    "endDateInvalid": "Choose a day from the start of the tenancy up to today."
   },
   "Footer": {
     "tagline": "Broker-free rentals for Bangladesh.",
@@ -430,6 +438,21 @@
       "household": "Looking for a different kind of household",
       "move_in": "The move-in date does not suit",
       "other": "Another reason"
+    },
+    "tenancyStatus": {
+      "active": "Active",
+      "ended": "Ended",
+      "cancelled": "Cancelled"
+    },
+    "tenancyEndReason": {
+      "moved_out": "The tenant moved out",
+      "agreement_ended": "The agreement period ended",
+      "mutual": "Both sides agreed to end it",
+      "unpaid_rent": "The rent was not paid",
+      "owner_needs": "The owner needs the place",
+      "rule_breach": "The agreement or house rules were broken",
+      "never_moved_in": "The tenant never moved in",
+      "other": "Another reason"
     }
   },
   "Properties": {
@@ -463,7 +486,9 @@
     "walkMinutes": "{count, number} min walk",
     "markVacant": "Mark as vacant",
     "markVacantConfirm": "Is {label} free again? It can then take a new ad.",
-    "tenantOnSite": "Tenant through House Manager"
+    "tenantOnSite": "Tenant through House Manager",
+    "viewTenancy": "View tenancy",
+    "viewTenants": "View tenants"
   },
   "BuildingForm": {
     "stepOf": "Part {current, number} of {total, number}",
@@ -676,7 +701,7 @@
     "expiredNote": "Not in search any more. Renew it until {date} to put it back for 30 days.",
     "expiredLongAgo": "Not in search any more. Re-list the place to advertise it again.",
     "rentedNote": "Rented. When the place is free again, re-list it with the same details and photos.",
-    "rentedTenancyNote": "Rented through House Manager. The place can be re-listed when that tenancy ends.",
+    "rentedTenancyNote": "Rented through House Manager. The place can be re-listed when that tenancy ends on the Tenants page.",
     "unitHeldNote": "Another ad now holds this unit.",
     "edit": "Edit",
     "pause": "Pause",
@@ -1340,7 +1365,9 @@
     "nidShow": "Show",
     "nidHide": "Hide",
     "nidLoading": "Loading...",
-    "member": "Member"
+    "member": "Member",
+    "openTenancy": "Open the tenancy page",
+    "tenancyEndedNote": "This tenancy ended on {date}."
   },
   "Conversations": {
     "title": "Messages",
@@ -1357,7 +1384,7 @@
   },
   "Notifications": {
     "title": "Notifications",
-    "subtitle": "Requests, offers, visits, your ads and your buildings, newest first.",
+    "subtitle": "Requests, offers, visits, your ads, your buildings and your home, newest first.",
     "bellLabel": "{count, plural, =0 {Notifications} one {Notifications, # unread} other {Notifications, # unread}}",
     "markAllRead": "Mark all as read",
     "marking": "Marking...",
@@ -1491,6 +1518,10 @@
       "viewingSlotsAdded": {
         "title": "You can book a visit",
         "body": "The landlord added times to see the place. Pick the one that suits you."
+      },
+      "tenancyEnded": {
+        "title": "Your tenancy has ended",
+        "body": "{name} recorded that your tenancy of unit {unit} ended on {date}. Reason: {endReason}."
       }
     }
   },
@@ -1504,7 +1535,8 @@
     "footer": "You get this email because you have an account on House Manager.",
     "footerSettings": "To stop these emails, turn them off on your notifications page:",
     "safety": "House Manager never asks for your password, OTP or PIN by email.",
-    "buttonProperties": "Open My properties"
+    "buttonProperties": "Open My properties",
+    "buttonTenancy": "Open the tenancy"
   },
   "Saved": {
     "title": "Saved ads",
@@ -1912,5 +1944,75 @@
         ]
       }
     ]
+  },
+  "Tenancy": {
+    "tenantsTitle": "Tenants",
+    "tenantsSubtitle": "Everyone who rents through your ads, by building and unit. Open a tenancy to see its details and the tenant's number, or to end it.",
+    "tabActive": "Active",
+    "tabEnded": "Ended",
+    "emptyActive": "No tenants yet. When a member accepts your offer, the tenancy shows here.",
+    "emptyEnded": "No ended tenancies yet.",
+    "buildingSummary": "{count, plural, one {# tenant} other {# tenants}}, {rent} a month in total",
+    "unit": "Unit {label}",
+    "since": "Since {date}",
+    "endedOn": "Ended {date}",
+    "perMonth": "{rent} a month",
+    "people": "{count, plural, one {# person} other {# people}}",
+    "open": "Open",
+    "myHomeTitle": "My home",
+    "myHomeSubtitle": "The place you rent through House Manager: the rent, your landlord's number and the house rules.",
+    "myHomeEmpty": "You do not rent a place through House Manager right now. When you accept a landlord's offer, your home shows here.",
+    "myHomePlaces": "Your places",
+    "pastTitle": "Earlier tenancies",
+    "searchAds": "Search ads",
+    "landlordLine": "Landlord: {name}",
+    "pageTitle": "Tenancy",
+    "heading": "Unit {label}, {building}",
+    "statusLine": "{status} since {date}",
+    "confirmedOn": "Confirmed {date}",
+    "terms": "Rent and terms",
+    "address": "Address",
+    "floor": "Floor {floor}",
+    "yourLandlord": "Your landlord",
+    "theTenant": "Tenant",
+    "household": "Household",
+    "householdValue": "{household}, {count, plural, one {# person} other {# people}}",
+    "occupation": "Occupation",
+    "phone": "Mobile number",
+    "noPhone": "No number on file. Ask in the messages.",
+    "houseRules": "House rules",
+    "adRules": "Rules from the ad",
+    "noRules": "No house rules have been added for this building.",
+    "threadTitle": "Messages and the request",
+    "threadBodyTenant": "Your conversation with the landlord, the offer you accepted and what you shared.",
+    "threadBodyLandlord": "The conversation with {name}, the offer, and the NID and photo shared on accepting (for the DMP form).",
+    "threadCta": "Open the request",
+    "adLink": "View the ad",
+    "endedTitle": "This tenancy ended on {date}",
+    "endedBy": "Recorded by {name}, {moment}",
+    "endReason": "Reason",
+    "endNote": "Note",
+    "endedTenantNote": "You can still read this page and your messages with the landlord. If an advance is due back to you, settle it with the landlord and keep a receipt.",
+    "endedLandlordNote": "The unit is free again. Re-list it to find the next tenant: a new draft is made with the ad's details and photos.",
+    "endedMessNote": "Other tenants still rent beds in this room. You can re-list the free beds.",
+    "relistBlocked": "Re-listing is not possible right now: another ad holds this unit, or every bed is still taken.",
+    "endTitle": "End this tenancy",
+    "endBody": "Use this when the tenant has moved out or will not move in. The unit becomes free again, and {name} is told in the app and by email.",
+    "endOpen": "End tenancy",
+    "endDate": "Last day",
+    "endDateHint": "From {from} up to today.",
+    "endReasonLegend": "Why did it end?",
+    "endNoteOptional": "Note (optional)",
+    "endNoteOther": "Note (needed for another reason)",
+    "endNotePlaceholder": "For example: the advance was returned in full on the last day.",
+    "endNoteShared": "The tenant can read this note on this page.",
+    "endLegal": "This only records the end on House Manager. Under the Premises Rent Control Act 1991, a tenant can be evicted only on the grounds in Section 18.",
+    "endLegalLink": "Know your rights",
+    "endConfirm": "End the tenancy",
+    "endConfirmDialog": "End the tenancy of {name} in unit {label}? This cannot be undone.",
+    "ending": "Ending...",
+    "doneEnded": "Tenancy ended",
+    "doneEndedBody": "The tenant has been told.",
+    "member": "Member"
   }
 }

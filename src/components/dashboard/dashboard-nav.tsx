@@ -3,6 +3,7 @@
 import {
   Building2,
   Heart,
+  House,
   Inbox,
   LayoutDashboard,
   Megaphone,
@@ -11,6 +12,7 @@ import {
   Send,
   ShieldCheck,
   UserRound,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -33,7 +35,9 @@ type Item = {
     | "requestsInbox"
     | "messages"
     | "profile"
-    | "admin";
+    | "admin"
+    | "tenants"
+    | "myHome";
   icon: LucideIcon;
   /** Null until the feature that owns the page is built. */
   href: string | null;
@@ -54,10 +58,23 @@ const MENUS: Record<AppMode, Item[]> = {
     { key: "myProperties", icon: Building2, href: "/dashboard/properties" },
     { key: "myAds", icon: Megaphone, href: "/dashboard/ads" },
     { key: "requestsInbox", icon: Inbox, href: "/dashboard/inbox" },
+    // H1: everyone who rents through the member's ads.
+    { key: "tenants", icon: Users, href: "/dashboard/tenants" },
     { key: "messages", icon: MessagesSquare, href: "/dashboard/messages" },
     { key: "profile", icon: UserRound, href: "/dashboard/profile" },
   ],
 };
+
+// H1: shown while the member rents a place through the site (both modes: a
+// landlord may live as a tenant elsewhere). After the overview for seekers,
+// before the profile for landlords.
+const MY_HOME_ITEM: Item = { key: "myHome", icon: House, href: "/dashboard/home" };
+
+function menuFor(mode: AppMode, showMyHome: boolean, isAdmin: boolean): Item[] {
+  const items = [...MENUS[mode]];
+  if (showMyHome) items.splice(mode === "seek" ? 1 : items.length - 1, 0, MY_HOME_ITEM);
+  return isAdmin ? [...items, ADMIN_ITEM] : items;
+}
 
 // Team admins also get a link to the admin pages (F5), in both modes.
 const ADMIN_ITEM: Item = { key: "admin", icon: ShieldCheck, href: "/admin" };
@@ -66,11 +83,14 @@ const ADMIN_ITEM: Item = { key: "admin", icon: ShieldCheck, href: "/admin" };
 const AD_REQUESTS = /^\/dashboard\/ads\/[^/]+\/requests$/;
 /** A request's thread (/dashboard/requests/id, F7): My requests for seekers, the inbox for landlords. */
 const THREAD = /^\/dashboard\/requests\/[^/]+$/;
+/** A tenancy's page (/dashboard/tenancies/id, H1): My home for seekers, Tenants for landlords. */
+const TENANCY = /^\/dashboard\/tenancies\/[^/]+$/;
 
 function isActive(key: Item["key"], href: string | null, pathname: string, mode: AppMode) {
   if (href === null) return false;
   if (AD_REQUESTS.test(pathname)) return key === "requestsInbox";
   if (THREAD.test(pathname)) return key === (mode === "host" ? "requestsInbox" : "myRequests");
+  if (TENANCY.test(pathname)) return key === (mode === "host" ? "tenants" : "myHome");
   return pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/"));
 }
 
@@ -79,9 +99,12 @@ export function DashboardNav({
   isAdmin = false,
   badges = {},
   unreadMessages = 0,
+  showMyHome = false,
 }: {
   mode: AppMode;
   isAdmin?: boolean;
+  /** H1: the member holds an active tenancy, so "My home" shows. */
+  showMyHome?: boolean;
   /** Counts shown next to menu items: new requests in the inbox (F6), offers to answer in My requests (F8). */
   badges?: Partial<Record<Item["key"], number>>;
   /** Unread messages when the page was rendered; kept live in the browser (F7). */
@@ -115,7 +138,7 @@ export function DashboardNav({
         ref={listRef}
         className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
       >
-        {(isAdmin ? [...MENUS[mode], ADMIN_ITEM] : MENUS[mode]).map(({ key, icon: Icon, href }) => {
+        {menuFor(mode, showMyHome, isAdmin).map(({ key, icon: Icon, href }) => {
           const active = isActive(key, href, pathname, mode);
           const badge = key === "messages" ? unread : (badges[key] ?? 0);
           const content = (

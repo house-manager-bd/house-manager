@@ -8,6 +8,7 @@ import {
   CalendarX,
   CircleCheck,
   CircleX,
+  DoorOpen,
   Eye,
   EyeOff,
   Handshake,
@@ -54,6 +55,7 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: Tone }> = {
   viewing_cancelled: { icon: CalendarX, tone: "bad" },
   viewing_reminder: { icon: AlarmClock, tone: "offer" },
   viewing_slots_added: { icon: CalendarPlus, tone: "good" },
+  tenancy_ended: { icon: DoorOpen, tone: "plain" },
 };
 
 const TONE: Record<Tone, string> = {

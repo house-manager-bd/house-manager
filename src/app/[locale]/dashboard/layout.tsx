@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { getCurrentProfile, getCurrentUser, isAdminProfile } from "@/lib/auth";
 import { getUnreadMessageCount } from "@/lib/data/messages";
 import { getMyOfferCount, getNewRequestCount } from "@/lib/data/requests";
+import { getMyActiveTenancyCount } from "@/lib/data/tenancies";
 import { DashboardNav } from "@/components/dashboard/dashboard-nav";
 
 export default async function DashboardLayout({
@@ -31,10 +32,12 @@ export default async function DashboardLayout({
   // Landlords see how many requests wait for an answer (F6), seekers how many
   // offers wait for theirs (F8), and everybody their unread messages (F7).
   // Notifications have the bell in the header (F9).
-  const [newRequests, offers, unreadMessages] = await Promise.all([
+  // H1: "My home" shows while the member rents a place through the site.
+  const [newRequests, offers, unreadMessages, homes] = await Promise.all([
     profile.default_mode === "host" ? getNewRequestCount() : Promise.resolve(0),
     profile.default_mode === "seek" ? getMyOfferCount(user.id) : Promise.resolve(0),
     getUnreadMessageCount(),
+    getMyActiveTenancyCount(user.id),
   ]);
 
   return (
@@ -47,6 +50,7 @@ export default async function DashboardLayout({
           isAdmin={isAdminProfile(profile)}
           badges={{ requestsInbox: newRequests, myRequests: offers }}
           unreadMessages={unreadMessages}
+          showMyHome={homes > 0}
         />
       </aside>
       <div className="min-w-0">{children}</div>

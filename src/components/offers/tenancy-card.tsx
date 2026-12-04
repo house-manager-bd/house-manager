@@ -1,8 +1,10 @@
-import { BadgeCheck, House, IdCard, ImageOff, MapPin, UserRound } from "lucide-react";
+import { ArrowRight, BadgeCheck, House, IdCard, ImageOff, MapPin, UserRound } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import type { TenantDetails } from "@/lib/data/offers";
 import { formatDate, formatDateTime } from "@/lib/format";
 import type { ThreadInfoRow } from "@/types/database";
+import { Button } from "@/components/ui/button";
 import { PhoneLinks } from "@/components/requests/phone-links";
 import { NidReveal } from "./nid-reveal";
 import { OfferTerms } from "./offer-terms";
@@ -125,9 +127,22 @@ export function TenancyCard({ info, details }: { info: ThreadInfoRow; details: T
         <p className="text-xs text-muted-foreground">{asSeeker ? t("sharedNoteSeeker") : t("sharedNoteLandlord")}</p>
       </div>
 
-      <p className="text-sm text-muted-foreground">
-        {asSeeker ? t("nextSeeker", { date: start ? formatDate(start, locale) : "" }) : t("nextLandlord")}
-      </p>
+      {tenancy && tenancy.status !== "active" && tenancy.ended_on ? (
+        <p className="text-sm font-medium text-amber-800">{t("tenancyEndedNote", { date: formatDate(tenancy.ended_on, locale) })}</p>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {asSeeker ? t("nextSeeker", { date: start ? formatDate(start, locale) : "" }) : t("nextLandlord")}
+        </p>
+      )}
+      {/* H1: the tenancy's own page (house rules, and ending it for the landlord side). */}
+      {tenancy && (
+        <Button asChild size="sm" variant="outline" className="w-fit">
+          <Link href={`/dashboard/tenancies/${tenancy.id}`}>
+            {t("openTenancy")}
+            <ArrowRight aria-hidden />
+          </Link>
+        </Button>
+      )}
     </section>
   );
 }

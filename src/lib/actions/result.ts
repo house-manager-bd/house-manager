@@ -193,6 +193,17 @@ export function dbErrorKey(error: { code?: string; message?: string } | null): E
       return "viewingGone";
     case "viewing_change_limit":
       return "viewingChangeLimit";
+    // H1 tenancy pages
+    case "tenancy_changed":
+      return "tenancyChanged";
+    case "end_reason_required":
+      return "choiceRequired";
+    case "end_note_required":
+      return "detailsRequired";
+    case "end_date_invalid":
+      return "endDateInvalid";
+    case "invalid_note":
+      return "textTooLong";
   }
   switch (error?.code) {
     case "23505":
