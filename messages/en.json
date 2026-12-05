@@ -1985,7 +1985,7 @@
     "people": "{count, plural, one {# person} other {# people}}",
     "open": "Open",
     "myHomeTitle": "My home",
-    "myHomeSubtitle": "The place you rent through House Manager: the rent, your landlord's number and the house rules.",
+    "myHomeSubtitle": "The place you rent through House Manager: the rent and its receipts, your landlord's number and the house rules. Earlier tenancies stay here too.",
     "myHomeEmpty": "You do not rent a place through House Manager right now. When you accept a landlord's offer, your home shows here.",
     "myHomePlaces": "Your places",
     "pastTitle": "Earlier tenancies",

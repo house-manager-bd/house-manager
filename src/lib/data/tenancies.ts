@@ -44,3 +44,17 @@ export const getMyActiveTenancyCount = cache(async (userId: string): Promise<num
   return count ?? 0;
 });
 
+/**
+ * How many tenancies, active or ended, the member holds as a tenant. Since H2
+ * "My home" stays in the menu after a tenancy ends, so a former tenant can
+ * still reach the ended tenancy and its rent receipts (Section 13).
+ */
+export const getMyTenancyCount = cache(async (userId: string): Promise<number> => {
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("tenancies")
+    .select("id", { count: "exact", head: true })
+    .eq("tenant_id", userId);
+  return count ?? 0;
+});
+
