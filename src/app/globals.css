@@ -101,4 +101,9 @@
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+
+  /* The Vercel Toolbar's floating button on preview deployments (the live site has none). */
+  vercel-live-feedback {
+    display: none !important;
+  }
 }
