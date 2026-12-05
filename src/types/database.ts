@@ -509,6 +509,95 @@ export type RentReceiptInfoRow = {
   can_void: boolean;
 };
 
+/** H3: what a maintenance request is about (public.maintenance_requests.category). */
+export type MaintenanceCategory =
+  | "plumbing"
+  | "water"
+  | "electrical"
+  | "gas"
+  | "doors_windows"
+  | "walls_roof"
+  | "lift_generator"
+  | "pests"
+  | "common_area"
+  | "other";
+export type MaintenancePriority = "normal" | "urgent";
+/** H3: open, then in progress, done or declined (the landlord side), or withdrawn (the tenant, while open). */
+export type MaintenanceStatus = "open" | "in_progress" | "done" | "declined" | "withdrawn";
+/** H3: what the landlord side can set (in_progress again means a progress note). */
+export type MaintenanceAnswer = "in_progress" | "done" | "declined";
+
+/** H3: one row of public.tenancy_maintenance_requests(): a tenancy's requests, newest first. */
+export type MaintenanceRow = {
+  id: string;
+  category: MaintenanceCategory;
+  priority: MaintenancePriority;
+  status: MaintenanceStatus;
+  description: string;
+  photo_count: number;
+  created_at: string;
+  updated_at: string;
+  closed_at: string | null;
+};
+
+/** H3: one row of public.managed_maintenance_requests(), the landlord side's Maintenance page. */
+export type ManagedMaintenanceRow = MaintenanceRow & {
+  tenancy_id: string;
+  tenancy_status: TenancyStatus;
+  building_id: string;
+  building_name: string;
+  area_id: number;
+  unit_label: string;
+  tenant_name: string | null;
+  tenant_avatar: string | null;
+};
+
+/** H3: public.managed_maintenance_counts(). new: nobody answered yet; open: open or in progress. */
+export type MaintenanceCounts = { new_count: number; open_count: number; urgent_count: number };
+
+/** H3: public.maintenance_info(), one request's page for the tenant or the landlord side. */
+export type MaintenanceInfoRow = {
+  id: string;
+  category: MaintenanceCategory;
+  priority: MaintenancePriority;
+  status: MaintenanceStatus;
+  description: string;
+  /** <tenant id>/<request id>/<file> in the private maintenance-photos bucket. */
+  photo_paths: string[];
+  created_at: string;
+  updated_at: string;
+  closed_at: string | null;
+  my_side: "tenant" | "landlord";
+  tenancy_id: string;
+  tenancy_status: TenancyStatus;
+  request_id: string;
+  listing_type: ListingType;
+  building_id: string;
+  building_name: string;
+  area_id: number;
+  unit_label: string;
+  floor_no: number | null;
+  raised_by_name: string | null;
+  tenant_name: string | null;
+  tenant_avatar: string | null;
+  /** Only for the landlord side. */
+  tenant_phone: string | null;
+  /** The landlord side can answer (open or in progress, and the member is not suspended). */
+  can_update: boolean;
+  /** The tenant can withdraw (still open). */
+  can_withdraw: boolean;
+};
+
+/** H3: one row of public.maintenance_request_updates(), oldest first. */
+export type MaintenanceUpdateRow = {
+  id: string;
+  status: Exclude<MaintenanceStatus, "open">;
+  note: string | null;
+  by_name: string | null;
+  by_side: "tenant" | "landlord";
+  created_at: string;
+};
+
 /** F8: what a seeker shares on accepting an offer. Only the tenant and the landlord side read it. */
 export type TenantVerificationRow = {
   request_id: string;
@@ -742,7 +831,10 @@ export type NotificationType =
   | "tenancy_ended"
   // H2
   | "rent_received"
-  | "rent_receipt_voided";
+  | "rent_receipt_voided"
+  // H3
+  | "maintenance_new"
+  | "maintenance_updated";
 
 /** What the triggers copy into a notification at that moment (F9). Each type uses some of it. */
 export type NotificationData = {
@@ -775,6 +867,12 @@ export type NotificationData = {
   month?: string | null;
   receipt_no?: number;
   receipt_id?: string;
+  /** H3 maintenance_new and maintenance_updated (title holds the building's name, unit_label the unit). */
+  category?: MaintenanceCategory;
+  priority?: MaintenancePriority;
+  /** maintenance_updated: the new status; changed is false for a progress note. */
+  status?: MaintenanceAnswer;
+  maintenance_id?: string;
 };
 
 export type NotificationRow = {
@@ -1122,6 +1220,29 @@ export type Database = {
       void_rent_receipt: { Args: { p_receipt_id: string; p_reason: string }; Returns: undefined };
       tenancy_rent_payments: { Args: { p_tenancy_id: string }; Returns: RentPaymentRow[] };
       rent_receipt_info: { Args: { p_receipt_id: string }; Returns: RentReceiptInfoRow[] };
+      /** H3 maintenance requests. raise_maintenance_request returns the request's id (p_id). */
+      raise_maintenance_request: {
+        Args: {
+          p_id: string;
+          p_tenancy_id: string;
+          p_category: MaintenanceCategory;
+          p_priority: MaintenancePriority;
+          p_description: string;
+          p_photo_paths?: string[];
+        };
+        Returns: string;
+      };
+      update_maintenance_request: {
+        Args: { p_id: string; p_status: MaintenanceAnswer; p_note?: string | null };
+        Returns: undefined;
+      };
+      withdraw_maintenance_request: { Args: { p_id: string }; Returns: undefined };
+      tenancy_maintenance_requests: { Args: { p_tenancy_id: string }; Returns: MaintenanceRow[] };
+      managed_maintenance_requests: { Args: Record<string, never>; Returns: ManagedMaintenanceRow[] };
+      managed_maintenance_counts: { Args: Record<string, never>; Returns: MaintenanceCounts[] };
+      maintenance_info: { Args: { p_id: string }; Returns: MaintenanceInfoRow[] };
+      maintenance_request_updates: { Args: { p_id: string }; Returns: MaintenanceUpdateRow[] };
+      mark_maintenance_notifications_read: { Args: { p_id: string }; Returns: number };
       can_manage_building: { Args: { p_building_id: string }; Returns: boolean };
       add_listing_photo: {
         Args: { p_listing_id: string; p_path: string; p_width: number; p_height: number; p_hash: string | null };

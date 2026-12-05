@@ -2,7 +2,7 @@ import { ArrowLeft, BadgeCheck, CalendarX, ExternalLink, House, MapPin, Messages
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
-import type { RentPaymentRow, TenancyInfoRow } from "@/types/database";
+import type { MaintenanceRow, RentPaymentRow, TenancyInfoRow } from "@/types/database";
 import { nameInitials } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { FormSuccessStatic } from "@/components/ui/success-note";
 import { OfferTerms } from "@/components/offers/offer-terms";
 import { PhoneLinks } from "@/components/requests/phone-links";
+import { MaintenanceSection } from "@/components/maintenance/maintenance-section";
 import { RentLedger } from "@/components/rent/rent-ledger";
 import { EndTenancyForm } from "./end-tenancy-form";
 import { HouseRules } from "./house-rules";
@@ -20,12 +21,16 @@ import { RelistButton } from "./relist-button";
  * address, rent and terms, the other side's name and number, the house
  * rules and the request's thread. The landlord side ends it here, and
  * re-lists the unit afterwards. Since H2 the rent ledger and the receipts
- * follow "Rent and terms". Used by the tenancy page and by My home.
+ * follow "Rent and terms", and since H3 the maintenance requests. Used by
+ * the tenancy page and by My home.
  */
 export function TenancyView({
   info,
   payments,
   canRecord,
+  maintenance,
+  userId,
+  canRaise,
   area,
   done,
   back,
@@ -36,6 +41,12 @@ export function TenancyView({
   payments: RentPaymentRow[];
   /** H2: the landlord side records payments (not while suspended). */
   canRecord: boolean;
+  /** H3: the tenancy's maintenance requests, newest first. */
+  maintenance: MaintenanceRow[];
+  /** H3: the signed-in member (the photo folder). */
+  userId: string;
+  /** H3: the tenant of an active tenancy reports problems (not while suspended). */
+  canRaise: boolean;
   /** The building's area in the page's language. */
   area: string;
   /** ?done=ended after ending it here. */
@@ -158,6 +169,8 @@ export function TenancyView({
       </section>
 
       <RentLedger info={info} payments={payments} canRecord={canRecord} />
+
+      <MaintenanceSection info={info} rows={maintenance} userId={userId} canRaise={canRaise} />
 
       <section aria-labelledby="tenancy-other" className="flex flex-col gap-4 rounded-xl border bg-card p-5">
         <h2 id="tenancy-other" className="flex items-center gap-2 font-semibold">

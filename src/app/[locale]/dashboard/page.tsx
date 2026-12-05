@@ -19,12 +19,14 @@ import {
   UserRoundPen,
   UserRoundPlus,
   Users,
+  Wrench,
 } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { getCurrentPrivateProfile, getCurrentProfile, getCurrentUser, isAdminProfile } from "@/lib/auth";
 import { getAdminCounts } from "@/lib/data/admin";
 import { getMyListings } from "@/lib/data/listings";
+import { getManagedMaintenanceCounts } from "@/lib/data/maintenance";
 import { getUnreadMessageCount } from "@/lib/data/messages";
 import { getMyBuildings } from "@/lib/data/properties";
 import { getInbox, getMyRequests } from "@/lib/data/requests";
@@ -62,7 +64,7 @@ export default async function DashboardPage() {
   const newRequests = inbox.reduce((sum, row) => sum + row.pending_count, 0);
   // F8: offers the landlord side made that wait for the member's answer.
   const offersWaiting = inbox.reduce((sum, row) => sum + row.offered_count, 0);
-  const [myRequests, unreadMessages, invites, saved, tTeam, visits, tView, tEnum, locale, homes, tenancies] = await Promise.all([
+  const [myRequests, unreadMessages, invites, saved, tTeam, visits, tView, tEnum, locale, homes, tenancies, maintenance] = await Promise.all([
     mode === "seek" ? getMyRequests() : Promise.resolve([]),
     getUnreadMessageCount(),
     // F10: caretaker invitations (both modes) and saved ads (seekers).
@@ -77,6 +79,8 @@ export default async function DashboardPage() {
     // H1: the member's own home (both modes) and, for landlords, their tenants.
     getMyActiveTenancyCount(user.id),
     mode === "host" ? getManagedTenancies() : Promise.resolve([]),
+    // H3: maintenance requests still open on the member's tenancies.
+    mode === "host" ? getManagedMaintenanceCounts() : Promise.resolve(null),
   ]);
   const activeTenants = tenancies.filter((r) => r.status === "active").length;
   // F10: live ads in their last 7 days (the reminder comes 3 days before).
@@ -288,6 +292,19 @@ export default async function DashboardPage() {
                   <Users className="size-4 text-muted-foreground" aria-hidden />
                   {t("tenantsCount", { count: activeTenants })}
                 </Link>
+                {maintenance && maintenance.open_count > 0 && (
+                  <Link
+                    href="/dashboard/maintenance"
+                    className={`flex items-center gap-2 hover:underline ${maintenance.urgent_count > 0 ? "font-semibold text-destructive" : "font-semibold text-amber-800"}`}
+                    data-testid="dashboard-maintenance"
+                  >
+                    <Wrench className="size-4 text-muted-foreground" aria-hidden />
+                    <span>
+                      {t("maintenanceOpenCount", { count: maintenance.open_count })}
+                      {maintenance.urgent_count > 0 && <>{" "}({t("maintenanceUrgentCount", { count: maintenance.urgent_count })})</>}
+                    </span>
+                  </Link>
+                )}
                 {unreadLink}
               </div>
               <Button asChild className="w-fit">

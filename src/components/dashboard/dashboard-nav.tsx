@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   UserRound,
   Users,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -37,6 +38,7 @@ type Item = {
     | "profile"
     | "admin"
     | "tenants"
+    | "maintenance"
     | "myHome";
   icon: LucideIcon;
   /** Null until the feature that owns the page is built. */
@@ -60,6 +62,8 @@ const MENUS: Record<AppMode, Item[]> = {
     { key: "requestsInbox", icon: Inbox, href: "/dashboard/inbox" },
     // H1: everyone who rents through the member's ads.
     { key: "tenants", icon: Users, href: "/dashboard/tenants" },
+    // H3: problems the tenants have reported.
+    { key: "maintenance", icon: Wrench, href: "/dashboard/maintenance" },
     { key: "messages", icon: MessagesSquare, href: "/dashboard/messages" },
     { key: "profile", icon: UserRound, href: "/dashboard/profile" },
   ],
@@ -85,12 +89,15 @@ const AD_REQUESTS = /^\/dashboard\/ads\/[^/]+\/requests$/;
 const THREAD = /^\/dashboard\/requests\/[^/]+$/;
 /** A tenancy's page (/dashboard/tenancies/id, H1): My home for seekers, Tenants for landlords. */
 const TENANCY = /^\/dashboard\/tenancies\/[^/]+$/;
+/** A maintenance request's page (/dashboard/maintenance/id, H3): My home for seekers, Maintenance for landlords. */
+const MAINTENANCE = /^\/dashboard\/maintenance\/[^/]+$/;
 
 function isActive(key: Item["key"], href: string | null, pathname: string, mode: AppMode) {
   if (href === null) return false;
   if (AD_REQUESTS.test(pathname)) return key === "requestsInbox";
   if (THREAD.test(pathname)) return key === (mode === "host" ? "requestsInbox" : "myRequests");
   if (TENANCY.test(pathname)) return key === (mode === "host" ? "tenants" : "myHome");
+  if (MAINTENANCE.test(pathname)) return key === (mode === "host" ? "maintenance" : "myHome");
   return pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/"));
 }
 
@@ -105,7 +112,10 @@ export function DashboardNav({
   isAdmin?: boolean;
   /** H1: the member holds a tenancy (since H2 an ended one too), so "My home" shows. */
   showMyHome?: boolean;
-  /** Counts shown next to menu items: new requests in the inbox (F6), offers to answer in My requests (F8). */
+  /**
+   * Counts shown next to menu items: new requests in the inbox (F6), offers to
+   * answer in My requests (F8), maintenance requests nobody answered yet (H3).
+   */
   badges?: Partial<Record<Item["key"], number>>;
   /** Unread messages when the page was rendered; kept live in the browser (F7). */
   unreadMessages?: number;

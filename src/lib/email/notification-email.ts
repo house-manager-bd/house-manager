@@ -65,7 +65,9 @@ export function renderNotificationEmail(row: NotificationEmailRow, siteUrl: stri
             ? tEmail("buttonTenancy")
             : target.kind === "receipt"
               ? tEmail("buttonReceipt")
-              : tEmail("buttonMyAds");
+              : target.kind === "maintenance"
+                ? tEmail("buttonMaintenance")
+                : tEmail("buttonMyAds");
 
   const plain = [
     greeting,
