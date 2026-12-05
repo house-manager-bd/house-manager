@@ -5,6 +5,7 @@ import { Link } from "@/i18n/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { areaLabel, getLocationTree } from "@/lib/data/locations";
 import { getRequestNewestUnread } from "@/lib/data/notifications";
+import { getTenancyRentPayments } from "@/lib/data/rent";
 import { getMyTenancies, getTenancyInfo } from "@/lib/data/tenancies";
 import { formatDate, formatTaka } from "@/lib/format";
 import { photoUrl } from "@/lib/photos";
@@ -37,7 +38,10 @@ export default async function MyHomePage() {
 
   const active = tenancies.filter((r) => r.status === "active");
   const past = tenancies.filter((r) => r.status !== "active");
-  const only = active.length === 1 ? await getTenancyInfo(active[0].id) : null;
+  const [only, payments] =
+    active.length === 1
+      ? await Promise.all([getTenancyInfo(active[0].id), getTenancyRentPayments(active[0].id)])
+      : [null, []];
   const newestUnread = only ? await getRequestNewestUnread(only.request_id) : null;
 
   return (
@@ -50,7 +54,14 @@ export default async function MyHomePage() {
       {only ? (
         <>
           {newestUnread && <MarkRequestNotificationsRead requestId={only.request_id} newest={newestUnread} />}
-          <TenancyView info={only} area={areaLabel(tree, only.area_id, locale)} titleAs="h2" />
+          <TenancyView
+            info={only}
+            payments={payments}
+            // My home is the tenant's own page; the tenant never records payments.
+            canRecord={false}
+            area={areaLabel(tree, only.area_id, locale)}
+            titleAs="h2"
+          />
         </>
       ) : active.length > 1 ? (
         <section aria-labelledby="my-places" className="flex flex-col gap-3">

@@ -1,5 +1,6 @@
 import type { createTranslator } from "next-intl";
 import { formatDate, formatDateTime, formatTaka, formatTime, formatVisitDay } from "@/lib/format";
+import { formatMonth, formatReceiptNo } from "@/lib/rent";
 import type { NotificationData, NotificationRow, NotificationType } from "@/types/database";
 import type messages from "../../messages/en.json";
 
@@ -58,6 +59,8 @@ const KNOWN_TYPES: Record<NotificationType, true> = {
   viewing_reminder: true,
   viewing_slots_added: true,
   tenancy_ended: true,
+  rent_received: true,
+  rent_receipt_voided: true,
 };
 
 /**
@@ -100,7 +103,9 @@ export type NotificationTextKey =
   | "viewingReminderSeeker"
   | "viewingReminderLandlord"
   | "viewingSlotsAdded"
-  | "tenancyEnded";
+  | "tenancyEnded"
+  | "rentReceived"
+  | "rentReceiptVoided";
 
 type OneTextType = Exclude<
   NotificationType,
@@ -128,6 +133,8 @@ const TEXT_KEYS: Record<OneTextType, NotificationTextKey> = {
   caretaker_left: "caretakerLeft",
   viewing_slots_added: "viewingSlotsAdded",
   tenancy_ended: "tenancyEnded",
+  rent_received: "rentReceived",
+  rent_receipt_voided: "rentReceiptVoided",
 };
 
 export function notificationTextKey(type: NotificationType, data: NotificationData): NotificationTextKey {
@@ -143,9 +150,10 @@ export function notificationTextKey(type: NotificationType, data: NotificationDa
 /**
  * request: the request's page; ad: the public ad page; myAds: the poster's
  * ads (with the reason, or the Renew button); properties: My properties or
- * one building's page (F10 caretakers); tenancy: the tenancy's page (H1).
+ * one building's page (F10 caretakers); tenancy: the tenancy's page (H1);
+ * receipt: a rent receipt's page (H2).
  */
-export type NotificationTargetKind = "request" | "ad" | "myAds" | "properties" | "tenancy";
+export type NotificationTargetKind = "request" | "ad" | "myAds" | "properties" | "tenancy" | "receipt";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -153,6 +161,14 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export function notificationTarget(
   n: Pick<NotificationRow, "type" | "request_id" | "listing_id"> & { data?: NotificationData | null },
 ): { href: string; kind: NotificationTargetKind } {
+  // H2: the receipt's page, before its request's page.
+  if (
+    (n.type === "rent_received" || n.type === "rent_receipt_voided") &&
+    n.data?.receipt_id &&
+    UUID_RE.test(n.data.receipt_id)
+  ) {
+    return { href: `/dashboard/receipts/${n.data.receipt_id}`, kind: "receipt" };
+  }
   // H1: the tenancy's page, before its request's page.
   if (n.type === "tenancy_ended" && n.data?.tenancy_id && UUID_RE.test(n.data.tenancy_id)) {
     return { href: `/dashboard/tenancies/${n.data.tenancy_id}`, kind: "tenancy" };
@@ -197,6 +213,10 @@ export function notificationValues(
     unit: data.unit_label?.trim() || "",
     date: data.ended_on ? formatDate(data.ended_on, locale) : "",
     endReason: labels.endReason ?? "",
+    // H2: the receipt (rent above holds its amount), the month, rent or advance.
+    kind: data.kind === "advance" ? "advance" : "rent",
+    month: data.month ? formatMonth(data.month, locale) : "",
+    receiptNo: typeof data.receipt_no === "number" ? formatReceiptNo(data.receipt_no, locale) : "",
   };
 }
 

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentProfile, getCurrentUser } from "@/lib/auth";
 import { areaLabel, getLocationTree } from "@/lib/data/locations";
 import { getRequestNewestUnread } from "@/lib/data/notifications";
+import { getTenancyRentPayments } from "@/lib/data/rent";
 import { getTenancyInfo } from "@/lib/data/tenancies";
 import { MarkRequestNotificationsRead } from "@/components/notifications/mark-request-read";
 import { TenancyView } from "@/components/tenancies/tenancy-view";
@@ -23,12 +24,14 @@ export default async function TenancyPage({
   searchParams,
 }: PageProps<"/[locale]/dashboard/tenancies/[tenancyId]">) {
   const [{ tenancyId }, { done }] = await Promise.all([params, searchParams]);
-  const [t, locale, user, tree, info] = await Promise.all([
+  const [t, locale, user, profile, tree, info, payments] = await Promise.all([
     getTranslations("Tenancy"),
     getLocale(),
     getCurrentUser(),
+    getCurrentProfile(),
     getLocationTree(),
     getTenancyInfo(tenancyId),
+    getTenancyRentPayments(tenancyId),
   ]);
   if (!user || !info) notFound();
   // The tenant opens the page the tenancy_ended notification points to; it
@@ -40,6 +43,8 @@ export default async function TenancyPage({
       {newestUnread && <MarkRequestNotificationsRead requestId={info.request_id} newest={newestUnread} />}
       <TenancyView
         info={info}
+        payments={payments}
+        canRecord={info.my_side === "landlord" && !profile?.is_banned}
         area={areaLabel(tree, info.area_id, locale)}
         done={typeof done === "string" ? done : undefined}
         back={

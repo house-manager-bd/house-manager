@@ -88,3 +88,17 @@
     @apply bg-surface text-foreground antialiased;
   }
 }
+
+/* H2: rent receipts print on plain A4 paper, with colours kept (the void stamp). */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body {
+    background: #ffffff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

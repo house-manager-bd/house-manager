@@ -6,10 +6,12 @@ import { accounts, dhakaDate, hasPasswords, logIn, runId, startsWith, T, testPho
 // approves it if it waits for review), a member sends a request, the
 // landlord shortlists it and writes, adds a visit time that the member
 // books, and makes an offer; the member accepts with NID, photo and address,
-// and both sides see the tenancy. The ad is then rented.
+// and both sides see the tenancy. The ad is then rented. Since H1 the
+// landlord opens the tenancy from Tenants and the member opens My home; since
+// H2 the landlord records the first rent and both open its receipt.
 //
 // It writes real data. Run it on a laptop against `npm run dev` or against
-// a preview, then delete the data with docs/testing/F12.md Query 3.
+// a preview, then delete the data with Query B of docs/testing/demo-setup.md.
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/;
 
@@ -181,6 +183,27 @@ test("a new ad becomes a confirmed tenancy", async ({ browser }) => {
     await seeker.goto("/en/dashboard/home");
     await expect(seeker.getByTestId("tenancy-view").getByRole("heading", { level: 2 }).first()).toContainText(`E2E ${id} House`);
     await expect(seeker.getByTestId("house-rules").or(seeker.getByText(T.Tenancy.noRules))).toBeVisible();
+  });
+
+  // H2: the landlord records the first month's rent and gets receipt 0001 of
+  // the new building's book; the member finds it under My home.
+  await test.step("the landlord records rent and opens the receipt, the member sees it", async () => {
+    await expect(landlord.getByTestId("rent-ledger")).toBeVisible();
+    await landlord.getByTestId("rent-record-open").click();
+    const form = landlord.getByTestId("rent-record-form");
+    await form.getByRole("radio", { name: T.Enums.paymentMethod.cash, exact: true }).check();
+    await form.getByRole("button", { name: T.Rent.recordConfirm, exact: true }).click();
+    await landlord.waitForURL(/\/dashboard\/receipts\//);
+    await expect(landlord.getByTestId("receipt-no")).toHaveText("0001");
+    await expect(landlord.getByTestId("receipt-words")).toContainText("Taka");
+
+    await seeker.goto("/en/dashboard/home");
+    const receipts = seeker.getByTestId("rent-receipt-row");
+    await expect(receipts).toHaveCount(1);
+    await receipts.first().click();
+    await seeker.waitForURL(/\/dashboard\/receipts\//);
+    await expect(seeker.getByTestId("receipt-no")).toHaveText("0001");
+    await expect(seeker.getByTestId("receipt-void-open")).toHaveCount(0);
   });
 
   await landlord.context().close();
