@@ -103,7 +103,7 @@ export function DashboardNav({
 }: {
   mode: AppMode;
   isAdmin?: boolean;
-  /** H1: the member holds an active tenancy, so "My home" shows. */
+  /** H1: the member holds a tenancy (since H2 an ended one too), so "My home" shows. */
   showMyHome?: boolean;
   /** Counts shown next to menu items: new requests in the inbox (F6), offers to answer in My requests (F8). */
   badges?: Partial<Record<Item["key"], number>>;

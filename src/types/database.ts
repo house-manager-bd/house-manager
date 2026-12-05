@@ -451,6 +451,64 @@ export type TenancyInfoRow = {
   can_relist: boolean;
 };
 
+/** H2: how a rent payment was made (public.rent_payments.method). */
+export type PaymentMethod = "cash" | "bkash" | "nagad" | "rocket" | "bank" | "other";
+/** H2: rent for a month, or the advance agreed in the offer. */
+export type PaymentKind = "rent" | "advance";
+
+/** H2: one row of public.tenancy_rent_payments(): a receipt of one tenancy, newest first. */
+export type RentPaymentRow = {
+  id: string;
+  receipt_no: number;
+  kind: PaymentKind;
+  /** YYYY-MM-01 for rent, null for the advance. */
+  for_month: string | null;
+  amount: number;
+  paid_on: string;
+  method: PaymentMethod;
+  reference: string | null;
+  received_by_name: string;
+  created_at: string;
+  voided_at: string | null;
+  void_reason: string | null;
+};
+
+/** H2: public.rent_receipt_info(), one receipt's page for the tenant or the landlord side. */
+export type RentReceiptInfoRow = {
+  id: string;
+  receipt_no: number;
+  kind: PaymentKind;
+  for_month: string | null;
+  amount: number;
+  paid_on: string;
+  method: PaymentMethod;
+  reference: string | null;
+  /** As written on the receipt when it was made. */
+  landlord_name: string;
+  received_by_name: string;
+  tenant_name: string;
+  building_name: string;
+  unit_label: string;
+  created_at: string;
+  voided_at: string | null;
+  void_reason: string | null;
+  voided_by_name: string | null;
+  my_side: "tenant" | "landlord";
+  tenancy_id: string;
+  request_id: string;
+  tenancy_status: TenancyStatus;
+  monthly_rent: number;
+  listing_type: ListingType;
+  posted_as: PostedAs;
+  /** The building's address as it is now. */
+  area_id: number;
+  floor_no: number | null;
+  house_no: string | null;
+  road_address: string | null;
+  /** The landlord side can void it (not void yet, and the member is not suspended). */
+  can_void: boolean;
+};
+
 /** F8: what a seeker shares on accepting an offer. Only the tenant and the landlord side read it. */
 export type TenantVerificationRow = {
   request_id: string;
@@ -681,7 +739,10 @@ export type NotificationType =
   | "viewing_reminder"
   | "viewing_slots_added"
   // H1
-  | "tenancy_ended";
+  | "tenancy_ended"
+  // H2
+  | "rent_received"
+  | "rent_receipt_voided";
 
 /** What the triggers copy into a notification at that moment (F9). Each type uses some of it. */
 export type NotificationData = {
@@ -709,6 +770,11 @@ export type NotificationData = {
   ended_on?: string;
   end_reason?: TenancyEndReason;
   tenancy_id?: string;
+  /** H2 rent_received and rent_receipt_voided (rent holds the amount, title the building's name). */
+  kind?: PaymentKind;
+  month?: string | null;
+  receipt_no?: number;
+  receipt_id?: string;
 };
 
 export type NotificationRow = {
@@ -1040,6 +1106,22 @@ export type Database = {
       managed_tenancies: { Args: Record<string, never>; Returns: ManagedTenancyRow[] };
       my_tenancies: { Args: Record<string, never>; Returns: MyTenancyRow[] };
       tenancy_info: { Args: { p_tenancy_id: string }; Returns: TenancyInfoRow[] };
+      /** H2 rent ledger and receipts. record_rent_payment returns the new receipt's id. */
+      record_rent_payment: {
+        Args: {
+          p_tenancy_id: string;
+          p_kind: PaymentKind;
+          p_for_month: string | null;
+          p_amount: number;
+          p_paid_on: string;
+          p_method: PaymentMethod;
+          p_reference?: string | null;
+        };
+        Returns: string;
+      };
+      void_rent_receipt: { Args: { p_receipt_id: string; p_reason: string }; Returns: undefined };
+      tenancy_rent_payments: { Args: { p_tenancy_id: string }; Returns: RentPaymentRow[] };
+      rent_receipt_info: { Args: { p_receipt_id: string }; Returns: RentReceiptInfoRow[] };
       can_manage_building: { Args: { p_building_id: string }; Returns: boolean };
       add_listing_photo: {
         Args: { p_listing_id: string; p_path: string; p_width: number; p_height: number; p_hash: string | null };
