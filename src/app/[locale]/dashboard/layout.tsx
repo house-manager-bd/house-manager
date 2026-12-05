@@ -1,6 +1,7 @@
 import { redirect } from "@/i18n/navigation";
 import { getTranslations } from "next-intl/server";
 import { getCurrentProfile, getCurrentUser, isAdminProfile } from "@/lib/auth";
+import { getManagedMaintenanceCounts } from "@/lib/data/maintenance";
 import { getUnreadMessageCount } from "@/lib/data/messages";
 import { getMyOfferCount, getNewRequestCount } from "@/lib/data/requests";
 import { getMyTenancyCount } from "@/lib/data/tenancies";
@@ -34,11 +35,13 @@ export default async function DashboardLayout({
   // Notifications have the bell in the header (F9).
   // H1: "My home" shows while the member rents a place through the site;
   // since H2 also after it ended, for the ended tenancy and its receipts.
-  const [newRequests, offers, unreadMessages, homes] = await Promise.all([
+  // H3: landlords see how many maintenance requests nobody has answered yet.
+  const [newRequests, offers, unreadMessages, homes, maintenance] = await Promise.all([
     profile.default_mode === "host" ? getNewRequestCount() : Promise.resolve(0),
     profile.default_mode === "seek" ? getMyOfferCount(user.id) : Promise.resolve(0),
     getUnreadMessageCount(),
     getMyTenancyCount(user.id),
+    profile.default_mode === "host" ? getManagedMaintenanceCounts() : Promise.resolve(null),
   ]);
 
   return (
@@ -50,7 +53,7 @@ export default async function DashboardLayout({
         <DashboardNav
           mode={profile.default_mode}
           isAdmin={isAdminProfile(profile)}
-          badges={{ requestsInbox: newRequests, myRequests: offers }}
+          badges={{ requestsInbox: newRequests, myRequests: offers, maintenance: maintenance?.new_count ?? 0 }}
           unreadMessages={unreadMessages}
           showMyHome={homes > 0}
         />

@@ -61,6 +61,8 @@ const KNOWN_TYPES: Record<NotificationType, true> = {
   tenancy_ended: true,
   rent_received: true,
   rent_receipt_voided: true,
+  maintenance_new: true,
+  maintenance_updated: true,
 };
 
 /**
@@ -105,11 +107,23 @@ export type NotificationTextKey =
   | "viewingSlotsAdded"
   | "tenancyEnded"
   | "rentReceived"
-  | "rentReceiptVoided";
+  | "rentReceiptVoided"
+  | "maintenanceNew"
+  | "maintenanceNewUrgent"
+  | "maintenanceStarted"
+  | "maintenanceProgress"
+  | "maintenanceDone"
+  | "maintenanceDeclined";
 
 type OneTextType = Exclude<
   NotificationType,
-  "offer_expired" | "request_expired" | "viewing_booked" | "viewing_cancelled" | "viewing_reminder"
+  | "offer_expired"
+  | "request_expired"
+  | "viewing_booked"
+  | "viewing_cancelled"
+  | "viewing_reminder"
+  | "maintenance_new"
+  | "maintenance_updated"
 >;
 
 const TEXT_KEYS: Record<OneTextType, NotificationTextKey> = {
@@ -144,6 +158,13 @@ export function notificationTextKey(type: NotificationType, data: NotificationDa
   if (type === "viewing_booked") return data.changed ? "viewingMoved" : "viewingBooked";
   if (type === "viewing_cancelled") return data.by === "landlord" ? "viewingCancelledByLandlord" : "viewingCancelledByMember";
   if (type === "viewing_reminder") return data.side === "landlord" ? "viewingReminderLandlord" : "viewingReminderSeeker";
+  // H3: urgent reports stand out; each answer has its own text.
+  if (type === "maintenance_new") return data.priority === "urgent" ? "maintenanceNewUrgent" : "maintenanceNew";
+  if (type === "maintenance_updated") {
+    if (data.status === "done") return "maintenanceDone";
+    if (data.status === "declined") return "maintenanceDeclined";
+    return data.changed === false ? "maintenanceProgress" : "maintenanceStarted";
+  }
   return TEXT_KEYS[type];
 }
 
@@ -151,9 +172,10 @@ export function notificationTextKey(type: NotificationType, data: NotificationDa
  * request: the request's page; ad: the public ad page; myAds: the poster's
  * ads (with the reason, or the Renew button); properties: My properties or
  * one building's page (F10 caretakers); tenancy: the tenancy's page (H1);
- * receipt: a rent receipt's page (H2).
+ * receipt: a rent receipt's page (H2); maintenance: a maintenance request's
+ * page (H3).
  */
-export type NotificationTargetKind = "request" | "ad" | "myAds" | "properties" | "tenancy" | "receipt";
+export type NotificationTargetKind = "request" | "ad" | "myAds" | "properties" | "tenancy" | "receipt" | "maintenance";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -168,6 +190,14 @@ export function notificationTarget(
     UUID_RE.test(n.data.receipt_id)
   ) {
     return { href: `/dashboard/receipts/${n.data.receipt_id}`, kind: "receipt" };
+  }
+  // H3: the maintenance request's page, before its request's page.
+  if (
+    (n.type === "maintenance_new" || n.type === "maintenance_updated") &&
+    n.data?.maintenance_id &&
+    UUID_RE.test(n.data.maintenance_id)
+  ) {
+    return { href: `/dashboard/maintenance/${n.data.maintenance_id}`, kind: "maintenance" };
   }
   // H1: the tenancy's page, before its request's page.
   if (n.type === "tenancy_ended" && n.data?.tenancy_id && UUID_RE.test(n.data.tenancy_id)) {
@@ -196,7 +226,7 @@ export function notificationTarget(
 export function notificationValues(
   data: NotificationData,
   locale: string,
-  labels: { reason?: string; household?: string; member: string; endReason?: string },
+  labels: { reason?: string; household?: string; member: string; endReason?: string; category?: string },
 ): Record<string, string | number> {
   return {
     name: data.member_name?.trim() || labels.member,
@@ -217,6 +247,8 @@ export function notificationValues(
     kind: data.kind === "advance" ? "advance" : "rent",
     month: data.month ? formatMonth(data.month, locale) : "",
     receiptNo: typeof data.receipt_no === "number" ? formatReceiptNo(data.receipt_no, locale) : "",
+    // H3: what the maintenance request is about (unit above holds the unit).
+    category: labels.category ?? "",
   };
 }
 
@@ -248,6 +280,7 @@ export function describeNotification(
     household: data.household_type ? tEnum(`householdType.${data.household_type}`) : undefined,
     member: t("member"),
     endReason: data.end_reason ? tEnum(`tenancyEndReason.${data.end_reason}`) : undefined,
+    category: data.category ? tEnum(`maintenanceCategory.${data.category}`) : undefined,
   });
   return {
     title: t(`types.${key}.title`),

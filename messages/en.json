@@ -141,7 +141,10 @@
     "tenantsCount": "{count, plural, =0 {No tenants yet} one {# tenant} other {# tenants}}",
     "myHomeCardTitle": "My home",
     "myHomeCardBody": "{count, plural, one {You rent a place through House Manager. See the rent, your landlord's number and the house rules.} other {You rent # places through House Manager. See the rent, your landlords' numbers and the house rules.}}",
-    "myHomeCardCta": "Open My home"
+    "myHomeCardCta": "Open My home",
+    "maintenance": "Maintenance",
+    "maintenanceOpenCount": "{count, plural, =0 {No open maintenance requests} one {# open maintenance request} other {# open maintenance requests}}",
+    "maintenanceUrgentCount": "{count, plural, one {# of them is urgent} other {# of them are urgent}}"
   },
   "Profile": {
     "title": "Your profile",
@@ -282,7 +285,14 @@
     "paidDateInvalid": "Choose a day up to today, not long before the tenancy started.",
     "paymentMethodRequired": "Choose how it was paid.",
     "receiptChanged": "This receipt has changed meanwhile. Reload the page.",
-    "voidReasonRequired": "Write a reason of at least 3 characters."
+    "voidReasonRequired": "Write a reason of at least 3 characters.",
+    "maintenanceDescriptionShort": "Describe the problem in at least 10 characters.",
+    "maintenancePhotoLimit": "Add at most 3 photos.",
+    "maintenancePhotoMissing": "A photo was not uploaded. Remove it and add it again.",
+    "maintenanceOpenLimit": "This home already has 10 open maintenance requests. Wait until some are answered.",
+    "maintenanceDailyLimit": "You can report at most 5 problems a day for one home. Try again tomorrow.",
+    "maintenanceChanged": "This maintenance request has changed meanwhile. Reload the page.",
+    "maintenanceNoteRequired": "Write a short note for the tenant, at least 3 characters."
   },
   "Footer": {
     "tagline": "Broker-free rentals for Bangladesh.",
@@ -469,6 +479,29 @@
       "rocket": "Rocket",
       "bank": "Bank",
       "other": "Other"
+    },
+    "maintenanceCategory": {
+      "plumbing": "Leaks, taps and toilets",
+      "water": "Water supply or pump",
+      "electrical": "Electricity and wiring",
+      "gas": "Gas line or stove",
+      "doors_windows": "Doors, windows and locks",
+      "walls_roof": "Walls, ceiling and damp",
+      "lift_generator": "Lift or generator",
+      "pests": "Insects or rats",
+      "common_area": "Stairs, roof and shared areas",
+      "other": "Something else"
+    },
+    "maintenanceStatus": {
+      "open": "Waiting for an answer",
+      "in_progress": "In progress",
+      "done": "Done",
+      "declined": "Declined",
+      "withdrawn": "Withdrawn"
+    },
+    "maintenancePriority": {
+      "normal": "Normal",
+      "urgent": "Urgent"
     }
   },
   "Properties": {
@@ -1546,6 +1579,30 @@
       "rentReceiptVoided": {
         "title": "A rent receipt was voided",
         "body": "{name} voided receipt no. {receiptNo} ({rent}, {kind, select, advance {advance} other {rent for {month}}}) for unit {unit}. Open it to read why."
+      },
+      "maintenanceNew": {
+        "title": "New maintenance request",
+        "body": "{name} reported a problem in unit {unit}: {category}."
+      },
+      "maintenanceNewUrgent": {
+        "title": "Urgent maintenance request",
+        "body": "{name} reported an urgent problem in unit {unit}: {category}."
+      },
+      "maintenanceStarted": {
+        "title": "Work has started",
+        "body": "{name} started work on your maintenance request for unit {unit} ({category})."
+      },
+      "maintenanceProgress": {
+        "title": "News on your maintenance request",
+        "body": "{name} added an update to your maintenance request for unit {unit} ({category})."
+      },
+      "maintenanceDone": {
+        "title": "Maintenance request done",
+        "body": "{name} marked your maintenance request for unit {unit} ({category}) as done."
+      },
+      "maintenanceDeclined": {
+        "title": "Maintenance request declined",
+        "body": "{name} declined your maintenance request for unit {unit} ({category}). The reason is on the request's page."
       }
     }
   },
@@ -1561,7 +1618,8 @@
     "safety": "House Manager never asks for your password, OTP or PIN by email.",
     "buttonProperties": "Open My properties",
     "buttonTenancy": "Open the tenancy",
-    "buttonReceipt": "Open the receipt"
+    "buttonReceipt": "Open the receipt",
+    "buttonMaintenance": "Open the maintenance request"
   },
   "Saved": {
     "title": "Saved ads",
@@ -2141,6 +2199,101 @@
     "voidConfirm": "Void the receipt",
     "voidConfirmDialog": "Void receipt no. {no}? This cannot be undone.",
     "voiding": "Voiding...",
-    "voidAfter": "Afterwards, record the right payment again on the tenancy page."
+    "voidAfter": "Afterwards, record the right payment again on the tenancy page.",
+    "printFallbackTitle": "Did the print window not open?",
+    "printFallbackBody": "In Chrome on an iPhone or iPad, tap the Share button (in the address bar or the ⋯ menu), then Print. Or open this page in Safari and print it there."
+  },
+  "Maintenance": {
+    "pageTitle": "Maintenance",
+    "subtitle": "Problems your tenants have reported, by building. Open one to see the photos, call the tenant, and mark it in progress, done or declined.",
+    "tabOpen": "Open",
+    "tabClosed": "Closed",
+    "emptyOpen": "No open maintenance requests. When a tenant reports a problem, it shows here and you are told.",
+    "emptyClosed": "No closed maintenance requests yet.",
+    "buildingSummary": "{open, plural, =0 {Nothing open} other {# open}}{urgent, plural, =0 {} other {, # urgent}}",
+    "unitTenant": "Unit {unit}, {name}",
+    "reportedOn": "Reported {date}",
+    "closedOn": "Closed {date}",
+    "photoCount": "{count, plural, one {# photo} other {# photos}}",
+    "tenancyEnded": "Tenancy ended",
+    "member": "Member",
+    "sectionTitle": "Maintenance",
+    "sectionBodyTenant": "Report a problem in your home, such as a leak, no water, a power fault or a broken lock. Your landlord is told at once, and you can follow each step here.",
+    "sectionBodyLandlord": "Problems {name} has reported in this unit. Open one to answer it.",
+    "sectionEndedTenant": "This tenancy has ended, so new problems cannot be reported here.",
+    "none": "No problems reported yet.",
+    "allLink": "All maintenance requests",
+    "raiseOpen": "Report a problem",
+    "raiseTitle": "Report a problem",
+    "raiseBody": "{name} and the others who manage the building are told in the app and by email.",
+    "categoryLegend": "What is the problem about?",
+    "priorityLegend": "How urgent is it?",
+    "priorityNormalHint": "It can wait a few days.",
+    "priorityUrgentHint": "No water, power or gas, a leak, or anything unsafe.",
+    "description": "What is wrong?",
+    "descriptionHint": "Where it is, what happens and since when. {min} to {max} characters.",
+    "descriptionPlaceholder": "For example: the kitchen tap has leaked since Monday and the floor gets wet.",
+    "photosLabel": "Photos (optional, up to {max})",
+    "photosHint": "Photos help the landlord see the problem. They are made smaller on your phone, and only you and the landlord side can see them.",
+    "photoAdd": "Add a photo",
+    "photoRemove": "Remove photo {number}",
+    "photoAlt": "Photo {number}",
+    "rightsNote": "Each report keeps a dated record that both sides can read. For repairs the landlord is responsible for, Section 21 of the Premises Rent Control Act 1991 gives tenants more options.",
+    "rightsLink": "Know your rights",
+    "raiseConfirm": "Send the report",
+    "uploading": "Uploading photos...",
+    "sending": "Sending...",
+    "backList": "Back to Maintenance",
+    "backTenancy": "Back to the tenancy",
+    "where": "Unit {unit}, {building}",
+    "floor": "Floor {floor}",
+    "problemTitle": "The problem",
+    "photosTitle": "Photos",
+    "photoOpen": "Open photo {number} in full size",
+    "photoUnavailable": "This photo could not be loaded. Reload the page.",
+    "tenantTitle": "Tenant",
+    "phone": "Mobile number",
+    "noPhone": "No number on file. Ask in the messages.",
+    "historyTitle": "What happened",
+    "eventReported": "Reported",
+    "eventStarted": "Work started",
+    "eventProgress": "Update",
+    "eventDone": "Marked done",
+    "eventDeclined": "Declined",
+    "eventWithdrawn": "Withdrawn by the tenant",
+    "eventBy": "{name}, {moment}",
+    "waitingTenant": "Waiting for the landlord side to answer. You are told in the app and by email when they do.",
+    "waitingLandlord": "Nobody has answered yet. The tenant is told as soon as you do.",
+    "tenancyLink": "Open the tenancy",
+    "threadLink": "Open the messages",
+    "doneRaised": "Problem reported",
+    "doneRaisedBody": "The landlord side has been told in the app and by email. You are told when they answer.",
+    "doneUpdated": "Answer saved",
+    "doneUpdatedBody": "The tenant has been told in the app and by email.",
+    "doneWithdrawn": "Request withdrawn",
+    "doneWithdrawnBody": "Nobody is told. If the problem comes back, report it again.",
+    "updateTitle": "Answer this request",
+    "updateBody": "{name} is told in the app and by email. The note is shown only on this page.",
+    "updateOpen": "Answer",
+    "answerLegend": "What is the new status?",
+    "answerStart": "In progress",
+    "answerStartHint": "Someone is working on it.",
+    "answerProgress": "Add an update",
+    "answerProgressHint": "It stays in progress.",
+    "answerDone": "Done",
+    "answerDoneHint": "The problem is fixed.",
+    "answerDeclined": "Decline",
+    "answerDeclinedHint": "It will not be fixed. Say why in the note.",
+    "note": "Note for the tenant",
+    "noteOptional": "Note for the tenant (optional)",
+    "noteHint": "Up to {max} characters. The tenant reads it on this page.",
+    "notePlaceholder": "For example: the plumber comes tomorrow between 10 and 12.",
+    "updateConfirm": "Save and tell the tenant",
+    "saving": "Saving...",
+    "withdrawTitle": "Withdraw this request",
+    "withdrawBody": "If the problem is gone or was reported by mistake. Possible only until the landlord side answers. Nobody is told.",
+    "withdrawOpen": "Withdraw",
+    "withdrawConfirm": "Withdraw this maintenance request? This cannot be undone.",
+    "withdrawing": "Withdrawing..."
   }
 }
