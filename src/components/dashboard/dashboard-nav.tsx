@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   UserRound,
   Users,
+  Wallet,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -38,6 +39,7 @@ type Item = {
     | "profile"
     | "admin"
     | "tenants"
+    | "collection"
     | "maintenance"
     | "myHome";
   icon: LucideIcon;
@@ -62,6 +64,8 @@ const MENUS: Record<AppMode, Item[]> = {
     { key: "requestsInbox", icon: Inbox, href: "/dashboard/inbox" },
     // H1: everyone who rents through the member's ads.
     { key: "tenants", icon: Users, href: "/dashboard/tenants" },
+    // H4: what each building's tenants owe and have paid this month.
+    { key: "collection", icon: Wallet, href: "/dashboard/collection" },
     // H3: problems the tenants have reported.
     { key: "maintenance", icon: Wrench, href: "/dashboard/maintenance" },
     { key: "messages", icon: MessagesSquare, href: "/dashboard/messages" },

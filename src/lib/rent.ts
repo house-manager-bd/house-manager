@@ -1,4 +1,4 @@
-import type { RentPaymentRow, TenancyStatus } from "@/types/database";
+import type { ChargeKind, RentPaymentRow, TenancyStatus } from "@/types/database";
 
 // H2: the rent ledger of one tenancy, worked out from its terms (the offer's
 // rent and advance, the start date, the end date) and its receipts. The rules
@@ -11,6 +11,9 @@ import type { RentPaymentRow, TenancyStatus } from "@/types/database";
 // - a month's rent is due by the 15th of the next month, the default in the
 //   Premises Rent Control Act 1991 when no date was agreed (Section 18);
 // - a voided receipt does not count.
+// H4 adds to each month its bills and discounts (the month's total is rent +
+// bills - discounts, never below zero), a new rent from a month on, and an
+// agreed due day; the same rules as rent_month_due and rent_due_by.
 // No zod and no Supabase client here, so any page can use it.
 
 /** "2026-12-04" (or "2026-12") as the month "2026-12-01". */
@@ -27,9 +30,14 @@ export function addMonths(month: string, n: number) {
   return `${year}-${String(mon + 1).padStart(2, "0")}-01`;
 }
 
-/** The day a month's rent is due by: the 15th of the next month. */
-export function rentDueBy(month: string) {
-  return `${addMonths(month, 1).slice(0, 7)}-15`;
+/** H4: the agreed due day (day 1 to 28 of the same month or of the next month); null is the Act's rule. */
+export type DueRule = { day: number; nextMonth: boolean } | null;
+
+/** The day a month's rent is due by: the agreed day, otherwise the 15th of the next month. */
+export function rentDueBy(month: string, rule: DueRule = null) {
+  if (!rule) return `${addMonths(month, 1).slice(0, 7)}-15`;
+  const base = rule.nextMonth ? addMonths(month, 1) : month;
+  return `${base.slice(0, 7)}-${String(rule.day).padStart(2, "0")}`;
 }
 
 /** "December 2026" or "ডিসেম্বর ২০২৬". */
@@ -58,11 +66,53 @@ export type LedgerTerms = {
 
 export type LedgerPayment = Pick<RentPaymentRow, "kind" | "for_month" | "amount" | "voided_at">;
 
+/** H4: a bill or discount line (removed lines are left out by the caller or skipped here). */
+export type LedgerCharge = {
+  id?: string;
+  for_month: string;
+  kind: ChargeKind;
+  label: string | null;
+  amount: number;
+  removed_at?: string | null;
+};
+
+/** H4: a new monthly rent from a month on. */
+export type LedgerRentChange = { from_month: string; monthly_rent: number };
+
+/** H4: what the ledger needs besides the terms and the receipts. */
+export type LedgerExtras = {
+  charges: LedgerCharge[];
+  changes: LedgerRentChange[];
+  dueRule: DueRule;
+};
+
+const NO_EXTRAS: LedgerExtras = { charges: [], changes: [], dueRule: null };
+
+/** The order bills are listed in (also on receipts). */
+export const CHARGE_ORDER: ChargeKind[] = ["electricity", "gas", "water", "service_charge", "other", "discount"];
+
+/** H4: the monthly rent for a month: the latest change from that month or before, otherwise the offer's rent. */
+export function rentForMonth(baseRent: number, changes: LedgerRentChange[], month: string) {
+  let best: LedgerRentChange | null = null;
+  for (const c of changes) {
+    if (c.from_month <= month && (!best || c.from_month > best.from_month)) best = c;
+  }
+  return best ? best.monthly_rent : baseRent;
+}
+
 /** paid: nothing left; part: some paid, some left; due: nothing paid yet; overdue: left after the due day. */
 export type LedgerMonthState = "paid" | "part" | "due" | "overdue";
 
 export type LedgerMonth = {
   month: string;
+  /** H4: the month's rent (after any rent change). */
+  rent: number;
+  /** H4: the month's bills, and its discounts (a positive number taken off). */
+  bills: number;
+  discount: number;
+  /** H4: the month's bill and discount lines, in CHARGE_ORDER. */
+  lines: LedgerCharge[];
+  /** The month's total: rent + bills - discount, never below zero. */
   due: number;
   paid: number;
   left: number;
@@ -90,7 +140,12 @@ export type RentLedger = {
   startsLater: boolean;
 };
 
-export function buildRentLedger(terms: LedgerTerms, payments: LedgerPayment[], today: string): RentLedger {
+export function buildRentLedger(
+  terms: LedgerTerms,
+  payments: LedgerPayment[],
+  today: string,
+  extras: LedgerExtras = NO_EXTRAS,
+): RentLedger {
   const current = monthOf(today);
   const first = monthOf(terms.start_date);
   const ended = terms.status !== "active";
@@ -109,6 +164,16 @@ export function buildRentLedger(terms: LedgerTerms, payments: LedgerPayment[], t
       lastPaid = maxMonth(lastPaid, p.for_month);
     }
   }
+  // H4: the bill lines of each month, in a fixed order.
+  const linesByMonth = new Map<string, LedgerCharge[]>();
+  for (const c of [...extras.charges].sort(
+    (a, b) => CHARGE_ORDER.indexOf(a.kind) - CHARGE_ORDER.indexOf(b.kind),
+  )) {
+    if (c.removed_at) continue;
+    const list = linesByMonth.get(c.for_month) ?? [];
+    list.push(c);
+    linesByMonth.set(c.for_month, list);
+  }
   // A month paid in advance stays visible even after the tenancy has ended before it.
   const lastShown = maxMonth(lastRecordable, lastPaid);
 
@@ -122,16 +187,24 @@ export function buildRentLedger(terms: LedgerTerms, payments: LedgerPayment[], t
 
   for (let m = first; m <= lastShown; m = addMonths(m, 1)) {
     const paid = paidByMonth.get(m) ?? 0;
-    const due = terms.monthly_rent;
+    const rent = rentForMonth(terms.monthly_rent, extras.changes, m);
+    const lines = linesByMonth.get(m) ?? [];
+    let bills = 0;
+    let discount = 0;
+    for (const l of lines) {
+      if (l.kind === "discount") discount += l.amount;
+      else bills += l.amount;
+    }
+    const due = Math.max(rent + bills - discount, 0);
     const left = Math.max(due - paid, 0);
     if (left > 0 && m <= lastRecordable) openMonths.push({ month: m, left });
     const counts = m <= last;
-    // Later months show only once something has been paid for them.
-    if (!counts && paid === 0) continue;
-    const dueBy = rentDueBy(m);
+    // Later months show only once something has been paid or billed for them.
+    if (!counts && paid === 0 && lines.length === 0) continue;
+    const dueBy = rentDueBy(m, extras.dueRule);
     const state: LedgerMonthState =
       left === 0 ? "paid" : counts && today > dueBy ? "overdue" : paid > 0 ? "part" : "due";
-    months.push({ month: m, due, paid, left, dueBy, state, ahead: !counts });
+    months.push({ month: m, rent, bills, discount, lines, due, paid, left, dueBy, state, ahead: !counts });
     if (counts) {
       rentDue += due;
       rentPaid += paid;
@@ -162,4 +235,54 @@ export function buildRentLedger(terms: LedgerTerms, payments: LedgerPayment[], t
 
 function maxMonth(a: string, b: string) {
   return a > b ? a : b;
+}
+
+/**
+ * H4: the months bills and payments can be written for, oldest first: from
+ * the first month up to next month while the tenancy is active (or its first
+ * month when it starts later), up to its last month once ended. The same
+ * rule as rent_month_allowed and record_rent_payment.
+ */
+export function recordableMonths(terms: Pick<LedgerTerms, "start_date" | "status" | "ended_on">, today: string) {
+  const first = monthOf(terms.start_date);
+  const current = monthOf(today);
+  const last =
+    terms.status !== "active"
+      ? terms.ended_on
+        ? monthOf(terms.ended_on)
+        : current
+      : maxMonth(addMonths(current, 1), first);
+  const months: string[] = [];
+  for (let m = first; m <= last; m = addMonths(m, 1)) months.push(m);
+  return months;
+}
+
+/** H4: one month's total (rent + bills - discounts, never below zero), as rent_month_due. */
+export function monthTotalOf(baseRent: number, extras: LedgerExtras, month: string) {
+  let total = rentForMonth(baseRent, extras.changes, month);
+  for (const c of extras.charges) {
+    if (c.removed_at || c.for_month !== month) continue;
+    total += c.kind === "discount" ? -c.amount : c.amount;
+  }
+  return Math.max(total, 0);
+}
+
+/**
+ * H4: the months a new rent can start from, oldest first: this month or
+ * later (up to 12 months ahead), never the first month, and only after the
+ * last month that has rent paid. The same rule as set_rent_change.
+ */
+export function rentChangeMonths(startDate: string, payments: LedgerPayment[], today: string) {
+  const first = monthOf(startDate);
+  let lastPaid = "";
+  for (const p of payments) {
+    if (!p.voided_at && p.kind === "rent" && p.for_month && p.for_month > lastPaid) lastPaid = p.for_month;
+  }
+  const current = monthOf(today);
+  const months: string[] = [];
+  for (let i = 0; i <= 12; i++) {
+    const m = addMonths(current, i);
+    if (m > first && (!lastPaid || m > lastPaid)) months.push(m);
+  }
+  return months;
 }

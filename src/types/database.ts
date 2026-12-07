@@ -471,6 +471,8 @@ export type RentPaymentRow = {
   created_at: string;
   voided_at: string | null;
   void_reason: string | null;
+  /** H4: the month's lines when the receipt was made (rent receipts since H4). */
+  month_lines?: ReceiptMonthLine[] | null;
 };
 
 /** H2: public.rent_receipt_info(), one receipt's page for the tenant or the landlord side. */
@@ -507,6 +509,79 @@ export type RentReceiptInfoRow = {
   road_address: string | null;
   /** The landlord side can void it (not void yet, and the member is not suspended). */
   can_void: boolean;
+};
+
+/** H4: what a bill line is for (public.rent_charges.kind). A discount is taken off the month. */
+export type ChargeKind = "electricity" | "gas" | "water" | "service_charge" | "other" | "discount";
+
+/** H4: one bill or discount on one month of a tenancy (public.rent_charges). */
+export type RentChargeRow = {
+  id: string;
+  tenancy_id: string;
+  /** YYYY-MM-01. */
+  for_month: string;
+  kind: ChargeKind;
+  /** Typed name, only for "other" and "discount". */
+  label: string | null;
+  /** Always positive; a discount is subtracted. */
+  amount: number;
+  created_by: string | null;
+  created_at: string;
+  removed_at: string | null;
+  removed_by: string | null;
+};
+
+/** H4: a new monthly rent from a month on (public.rent_changes). */
+export type RentChangeRow = {
+  id: string;
+  tenancy_id: string;
+  from_month: string;
+  monthly_rent: number;
+  created_by: string | null;
+  created_at: string;
+};
+
+/** H4: the agreed due day of a tenancy (public.rent_due_days); no row means the Act's 15th of the next month. */
+export type RentDueDayRow = {
+  tenancy_id: string;
+  due_day: number;
+  /** Day due_day of the next month (true) or of the same month (false). */
+  next_month: boolean;
+  updated_by: string | null;
+  updated_at: string;
+};
+
+/** H4: one line of a receipt's month, as written when the receipt was made. */
+export type ReceiptMonthLine = { kind: "rent" | ChargeKind; label: string | null; amount: number };
+
+/** H4: what a rent receipt covered (public.rent_payments columns; empty on H2 receipts and the advance). */
+export type ReceiptBreakdown = {
+  month_total: number | null;
+  paid_before: number | null;
+  month_lines: ReceiptMonthLine[] | null;
+};
+
+/** H2 and H4: public.rent_payments as the two sides read it. */
+export type RentPaymentTableRow = RentPaymentRow &
+  ReceiptBreakdown & {
+    tenancy_id: string;
+    building_id: string;
+    landlord_name: string;
+    tenant_name: string;
+    building_name: string;
+    unit_label: string;
+    recorded_by: string | null;
+    voided_by: string | null;
+  };
+
+/** H4: one row of public.managed_rent_buildings(): a building the member manages and its units. */
+export type ManagedRentBuildingRow = {
+  building_id: string;
+  building_name: string;
+  area_id: number;
+  units_total: number;
+  units_occupied: number;
+  units_free: number;
 };
 
 /** H3: what a maintenance request is about (public.maintenance_requests.category). */
@@ -834,7 +909,10 @@ export type NotificationType =
   | "rent_receipt_voided"
   // H3
   | "maintenance_new"
-  | "maintenance_updated";
+  | "maintenance_updated"
+  // H4
+  | "rent_dues_changed"
+  | "rent_due_reminder";
 
 /** What the triggers copy into a notification at that moment (F9). Each type uses some of it. */
 export type NotificationData = {
@@ -873,6 +951,15 @@ export type NotificationData = {
   /** maintenance_updated: the new status; changed is false for a progress note. */
   status?: MaintenanceAnswer;
   maintenance_id?: string;
+  /** H4 rent_dues_changed: what changed (month holds the month, rent the month's new total or the new rent). */
+  change?: "bills_added" | "bill_removed" | "rent_changed" | "due_day";
+  /** bills_added: how many lines. */
+  count?: number;
+  /** due_day: the new day (null: back to the Act's 15th of the next month). */
+  due_day?: number | null;
+  next_month?: boolean;
+  /** H4 rent_due_reminder: the day the month is due by (rent holds what is still due). */
+  due_by?: string;
 };
 
 export type NotificationRow = {
@@ -943,6 +1030,8 @@ export type ScheduledJobsResult = {
   notifications_deleted: number;
   emails_deleted: number;
   viewing_slots_deleted: number;
+  /** H4: tenants reminded that a month is due (0 while the switch is off). Missing before the H4 migration. */
+  rent_due_reminded?: number;
   email_delivery_requested: boolean;
 };
 
@@ -1075,6 +1164,11 @@ export type Database = {
         responded_at: string | null;
       }>;
       viewing_slots: Table<ViewingSlotRow>;
+      /** H2 receipts and H4 bills: read only (written by the functions below). */
+      rent_payments: Table<RentPaymentTableRow>;
+      rent_charges: Table<RentChargeRow>;
+      rent_changes: Table<RentChangeRow>;
+      rent_due_days: Table<RentDueDayRow>;
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -1220,6 +1314,21 @@ export type Database = {
       void_rent_receipt: { Args: { p_receipt_id: string; p_reason: string }; Returns: undefined };
       tenancy_rent_payments: { Args: { p_tenancy_id: string }; Returns: RentPaymentRow[] };
       rent_receipt_info: { Args: { p_receipt_id: string }; Returns: RentReceiptInfoRow[] };
+      /** H4 bills and dues. add_rent_charges returns how many lines were added. */
+      add_rent_charges: {
+        Args: { p_tenancy_id: string; p_for_month: string; p_lines: Json };
+        Returns: number;
+      };
+      remove_rent_charge: { Args: { p_charge_id: string }; Returns: undefined };
+      set_rent_change: {
+        Args: { p_tenancy_id: string; p_from_month: string; p_monthly_rent: number };
+        Returns: undefined;
+      };
+      set_rent_due_day: {
+        Args: { p_tenancy_id: string; p_due_day: number | null; p_next_month: boolean | null };
+        Returns: undefined;
+      };
+      managed_rent_buildings: { Args: Record<string, never>; Returns: ManagedRentBuildingRow[] };
       /** H3 maintenance requests. raise_maintenance_request returns the request's id (p_id). */
       raise_maintenance_request: {
         Args: {

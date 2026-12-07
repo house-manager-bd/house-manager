@@ -45,6 +45,7 @@ export function RunJobsButton() {
             expired: result.ads_expired,
             reminded: result.ads_reminded,
             visits: result.viewings_reminded,
+            rent: result.rent_due_reminded ?? 0,
             deleted: result.notifications_deleted,
           })}`
         }

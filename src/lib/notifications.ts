@@ -63,6 +63,8 @@ const KNOWN_TYPES: Record<NotificationType, true> = {
   rent_receipt_voided: true,
   maintenance_new: true,
   maintenance_updated: true,
+  rent_dues_changed: true,
+  rent_due_reminder: true,
 };
 
 /**
@@ -113,7 +115,12 @@ export type NotificationTextKey =
   | "maintenanceStarted"
   | "maintenanceProgress"
   | "maintenanceDone"
-  | "maintenanceDeclined";
+  | "maintenanceDeclined"
+  | "duesBillsAdded"
+  | "duesBillRemoved"
+  | "duesRentChanged"
+  | "duesDueDay"
+  | "rentDueReminder";
 
 type OneTextType = Exclude<
   NotificationType,
@@ -124,6 +131,7 @@ type OneTextType = Exclude<
   | "viewing_reminder"
   | "maintenance_new"
   | "maintenance_updated"
+  | "rent_dues_changed"
 >;
 
 const TEXT_KEYS: Record<OneTextType, NotificationTextKey> = {
@@ -149,6 +157,7 @@ const TEXT_KEYS: Record<OneTextType, NotificationTextKey> = {
   tenancy_ended: "tenancyEnded",
   rent_received: "rentReceived",
   rent_receipt_voided: "rentReceiptVoided",
+  rent_due_reminder: "rentDueReminder",
 };
 
 export function notificationTextKey(type: NotificationType, data: NotificationData): NotificationTextKey {
@@ -164,6 +173,13 @@ export function notificationTextKey(type: NotificationType, data: NotificationDa
     if (data.status === "done") return "maintenanceDone";
     if (data.status === "declined") return "maintenanceDeclined";
     return data.changed === false ? "maintenanceProgress" : "maintenanceStarted";
+  }
+  // H4: one text per change.
+  if (type === "rent_dues_changed") {
+    if (data.change === "bill_removed") return "duesBillRemoved";
+    if (data.change === "rent_changed") return "duesRentChanged";
+    if (data.change === "due_day") return "duesDueDay";
+    return "duesBillsAdded";
   }
   return TEXT_KEYS[type];
 }
@@ -203,6 +219,15 @@ export function notificationTarget(
   if (n.type === "tenancy_ended" && n.data?.tenancy_id && UUID_RE.test(n.data.tenancy_id)) {
     return { href: `/dashboard/tenancies/${n.data.tenancy_id}`, kind: "tenancy" };
   }
+  // H4: the tenancy's rent ledger, or its bills.
+  if (
+    (n.type === "rent_dues_changed" || n.type === "rent_due_reminder") &&
+    n.data?.tenancy_id &&
+    UUID_RE.test(n.data.tenancy_id)
+  ) {
+    const anchor = n.type === "rent_dues_changed" ? "#bills" : "#rent";
+    return { href: `/dashboard/tenancies/${n.data.tenancy_id}${anchor}`, kind: "tenancy" };
+  }
   if (n.request_id) return { href: `/dashboard/requests/${n.request_id}`, kind: "request" };
   if ((n.type === "ad_approved" || n.type === "ad_restored") && n.listing_id) {
     return { href: `/ads/${n.listing_id}`, kind: "ad" };
@@ -226,7 +251,14 @@ export function notificationTarget(
 export function notificationValues(
   data: NotificationData,
   locale: string,
-  labels: { reason?: string; household?: string; member: string; endReason?: string; category?: string },
+  labels: {
+    reason?: string;
+    household?: string;
+    member: string;
+    endReason?: string;
+    category?: string;
+    dueRule?: string;
+  },
 ): Record<string, string | number> {
   return {
     name: data.member_name?.trim() || labels.member,
@@ -249,6 +281,10 @@ export function notificationValues(
     receiptNo: typeof data.receipt_no === "number" ? formatReceiptNo(data.receipt_no, locale) : "",
     // H3: what the maintenance request is about (unit above holds the unit).
     category: labels.category ?? "",
+    // H4: how many bill lines, the due day as a phrase, and the day a month is due by.
+    count: typeof data.count === "number" ? data.count : 1,
+    dueRule: labels.dueRule ?? "",
+    dueBy: data.due_by ? formatDate(data.due_by, locale) : "",
   };
 }
 
@@ -281,6 +317,12 @@ export function describeNotification(
     member: t("member"),
     endReason: data.end_reason ? tEnum(`tenancyEndReason.${data.end_reason}`) : undefined,
     category: data.category ? tEnum(`maintenanceCategory.${data.category}`) : undefined,
+    dueRule:
+      n.type === "rent_dues_changed" && data.change === "due_day"
+        ? typeof data.due_day === "number"
+          ? t(data.next_month ? "dueRuleNext" : "dueRuleSame", { day: data.due_day })
+          : t("dueRuleDefault")
+        : undefined,
   });
   return {
     title: t(`types.${key}.title`),

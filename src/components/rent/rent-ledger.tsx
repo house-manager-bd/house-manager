@@ -1,8 +1,8 @@
 import { BookOpenText, ChevronRight, ReceiptText } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { formatDate, formatTaka } from "@/lib/format";
-import { buildRentLedger, formatMonth, formatReceiptNo, type LedgerMonthState } from "@/lib/rent";
+import { formatDate, formatNumber, formatTaka } from "@/lib/format";
+import { buildRentLedger, formatMonth, formatReceiptNo, type LedgerExtras, type LedgerMonth } from "@/lib/rent";
 import { dhakaToday } from "@/lib/validation/request";
 import { cn } from "@/lib/utils";
 import type { RentPaymentRow, TenancyInfoRow } from "@/types/database";
@@ -13,23 +13,29 @@ import { RecordPaymentForm } from "./record-payment-form";
  * The rent ledger of one tenancy (H2), under "Rent and terms" on the
  * tenancy page and on My home: what is due, paid and still due, one row per
  * month from the start date, the advance, and every receipt. The landlord
- * side records payments here; each one becomes a numbered receipt.
+ * side records payments here; each one becomes a numbered receipt. Since H4
+ * each month's total includes its bills and discounts and any rent change,
+ * and the due day can be an agreed one.
  */
 export function RentLedger({
   info,
   payments,
   canRecord,
+  extras,
 }: {
   info: TenancyInfoRow;
   payments: RentPaymentRow[];
   /** The landlord side, not suspended. */
   canRecord: boolean;
+  /** H4: the tenancy's bills, rent changes and due day. */
+  extras?: LedgerExtras;
 }) {
   const t = useTranslations("Rent");
   const tEnum = useTranslations("Enums");
   const locale = useLocale();
   const today = dhakaToday();
-  const ledger = buildRentLedger(info, payments, today);
+  const ledger = buildRentLedger(info, payments, today, extras);
+  const rule = extras?.dueRule ?? null;
   const asTenant = info.my_side === "tenant";
   const tenantName = info.tenant_name?.trim() || t("member");
   const money = (n: number) => formatTaka(n, locale);
@@ -46,7 +52,12 @@ export function RentLedger({
           <BookOpenText className="size-5 text-primary" aria-hidden />
           {t("ledgerTitle")}
         </h2>
-        <p className="text-sm text-muted-foreground">{t("ledgerSubtitle")}</p>
+        <p className="text-sm text-muted-foreground" data-testid="rent-due-rule">
+          {t("ledgerSubtitle")}{" "}
+          {rule
+            ? t(rule.nextMonth ? "dueRuleNext" : "dueRuleSame", { day: formatNumber(rule.day, locale) })
+            : t("dueRuleDefault")}
+        </p>
       </div>
 
       <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
@@ -92,7 +103,7 @@ export function RentLedger({
                   {t("colMonth")}
                 </th>
                 <th scope="col" className="hidden py-2 pr-2 text-right font-medium sm:table-cell">
-                  {t("colRent")}
+                  {t("colDue")}
                 </th>
                 <th scope="col" className="py-2 pr-2 text-right font-medium">
                   {t("colPaid")}
@@ -107,8 +118,17 @@ export function RentLedger({
                 <tr key={m.month} className="border-b last:border-b-0 align-top" data-testid="rent-month-row">
                   <th scope="row" className="py-2.5 pr-2 text-left font-normal">
                     <span className="block font-medium">{formatMonth(m.month, locale)}</span>
+                    {(m.bills > 0 || m.discount > 0 || m.rent !== info.monthly_rent) && (
+                      <span className="mt-0.5 block text-xs text-muted-foreground" data-testid="rent-month-breakdown">
+                        {t("monthBreakdown", {
+                          rent: money(m.rent),
+                          bills: m.bills > 0 ? money(m.bills) : "none",
+                          discount: m.discount > 0 ? money(m.discount) : "none",
+                        })}
+                      </span>
+                    )}
                     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <StateBadge state={m.state} ahead={m.ahead} />
+                      <StateBadge month={m} />
                       {m.left > 0 && (
                         <span className="text-xs text-muted-foreground">
                           {t("dueBy", { date: formatDate(m.dueBy, locale) })}
@@ -161,7 +181,11 @@ export function RentLedger({
                         {money(p.amount)}
                       </span>
                       <span className="text-sm">
-                        {p.kind === "advance" ? t("forAdvance") : t("forMonth", { month: formatMonth(p.for_month ?? "", locale) })}
+                        {p.kind === "advance"
+                          ? t("forAdvance")
+                          : (p.month_lines?.length ?? 0) > 1
+                            ? t("forMonthBills", { month: formatMonth(p.for_month ?? "", locale) })
+                            : t("forMonth", { month: formatMonth(p.for_month ?? "", locale) })}
                       </span>
                       {p.voided_at && <Badge className="bg-destructive/10 text-destructive">{t("void")}</Badge>}
                     </span>
@@ -222,8 +246,11 @@ function SummaryItem({
   );
 }
 
-function StateBadge({ state, ahead }: { state: LedgerMonthState; ahead: boolean }) {
+function StateBadge({ month }: { month: LedgerMonth }) {
   const t = useTranslations("Rent");
+  const { state, ahead } = month;
+  // H4: a month whose discount took everything off.
+  if (month.due === 0 && month.paid === 0) return <Badge variant="muted">{t("stateWaived")}</Badge>;
   if (state === "paid") return <Badge variant="success">{ahead ? t("statePaidAhead") : t("statePaid")}</Badge>;
   if (state === "part") return <Badge variant="warning">{t("statePart")}</Badge>;
   if (state === "overdue") return <Badge className="bg-destructive/10 text-destructive">{t("stateOverdue")}</Badge>;

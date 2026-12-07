@@ -10,7 +10,9 @@ import { Button } from "@/components/ui/button";
 import { FormSuccessStatic } from "@/components/ui/success-note";
 import { OfferTerms } from "@/components/offers/offer-terms";
 import { PhoneLinks } from "@/components/requests/phone-links";
+import type { AdBillingHints, TenancyRentExtras } from "@/lib/data/rent";
 import { MaintenanceSection } from "@/components/maintenance/maintenance-section";
+import { BillsCard } from "@/components/rent/bills-card";
 import { RentLedger } from "@/components/rent/rent-ledger";
 import { EndTenancyForm } from "./end-tenancy-form";
 import { HouseRules } from "./house-rules";
@@ -21,13 +23,16 @@ import { RelistButton } from "./relist-button";
  * address, rent and terms, the other side's name and number, the house
  * rules and the request's thread. The landlord side ends it here, and
  * re-lists the unit afterwards. Since H2 the rent ledger and the receipts
- * follow "Rent and terms", and since H3 the maintenance requests. Used by
- * the tenancy page and by My home.
+ * follow "Rent and terms", since H3 the maintenance requests, and since H4
+ * the bills and dues (under the ledger). Used by the tenancy page and by My
+ * home.
  */
 export function TenancyView({
   info,
   payments,
   canRecord,
+  extras,
+  adHints,
   maintenance,
   userId,
   canRaise,
@@ -41,6 +46,10 @@ export function TenancyView({
   payments: RentPaymentRow[];
   /** H2: the landlord side records payments (not while suspended). */
   canRecord: boolean;
+  /** H4: the tenancy's bills, rent changes and due day. */
+  extras: TenancyRentExtras;
+  /** H4: the landlord side, what the ad said about bills. */
+  adHints?: AdBillingHints | null;
   /** H3: the tenancy's maintenance requests, newest first. */
   maintenance: MaintenanceRow[];
   /** H3: the signed-in member (the photo folder). */
@@ -49,7 +58,7 @@ export function TenancyView({
   canRaise: boolean;
   /** The building's area in the page's language. */
   area: string;
-  /** ?done=ended after ending it here. */
+  /** ?done=ended after ending it here; since H4 also bills, billRemoved, rent and dueDay. */
   done?: string;
   back?: { href: string; label: string };
   titleAs?: "h1" | "h2";
@@ -168,7 +177,18 @@ export function TenancyView({
         </p>
       </section>
 
-      <RentLedger info={info} payments={payments} canRecord={canRecord} />
+      <RentLedger info={info} payments={payments} canRecord={canRecord} extras={extras} />
+
+      {/* A new ?done= after a change starts the card's forms afresh (no error left from before). */}
+      <BillsCard
+        key={done ?? "none"}
+        info={info}
+        extras={extras}
+        payments={payments}
+        canEdit={canRecord}
+        done={done}
+        adHints={adHints}
+      />
 
       <MaintenanceSection info={info} rows={maintenance} userId={userId} canRaise={canRaise} />
 

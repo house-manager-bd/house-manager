@@ -13,6 +13,7 @@ import {
   EyeOff,
   FileX,
   Handshake,
+  HandCoins,
   Inbox,
   ReceiptText,
   Star,
@@ -23,6 +24,7 @@ import {
   UserRoundPlus,
   UserRoundX,
   Wrench,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import { openNotification } from "@/lib/actions/notification";
@@ -63,6 +65,8 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: Tone }> = {
   rent_receipt_voided: { icon: FileX, tone: "bad" },
   maintenance_new: { icon: Wrench, tone: "offer" },
   maintenance_updated: { icon: Wrench, tone: "good" },
+  rent_dues_changed: { icon: Zap, tone: "plain" },
+  rent_due_reminder: { icon: HandCoins, tone: "offer" },
 };
 
 const TONE: Record<Tone, string> = {
