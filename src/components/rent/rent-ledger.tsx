@@ -150,6 +150,11 @@ export function RentLedger({
 
       {canRecord && (
         <RecordPaymentForm
+          // The form picks its month and amount when it mounts. Since H4 the
+          // page can change without leaving it (a bill added or removed, a
+          // rent change), so a new key for every change in what is still due
+          // starts the form afresh with the right month and amount.
+          key={`${ledger.openMonths.map((m) => `${m.month}:${m.left}`).join(",")}|${ledger.advance.left}`}
           tenancyId={info.id}
           tenantName={tenantName}
           openMonths={ledger.openMonths}
