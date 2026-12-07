@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getCurrentProfile, getCurrentUser } from "@/lib/auth";
 import { areaLabel, getLocationTree } from "@/lib/data/locations";
+import { getTenancyMaintenance } from "@/lib/data/maintenance";
 import { getRequestNewestUnread } from "@/lib/data/notifications";
 import { getTenancyRentPayments } from "@/lib/data/rent";
 import { getTenancyInfo } from "@/lib/data/tenancies";
@@ -24,7 +25,7 @@ export default async function TenancyPage({
   searchParams,
 }: PageProps<"/[locale]/dashboard/tenancies/[tenancyId]">) {
   const [{ tenancyId }, { done }] = await Promise.all([params, searchParams]);
-  const [t, locale, user, profile, tree, info, payments] = await Promise.all([
+  const [t, locale, user, profile, tree, info, payments, maintenance] = await Promise.all([
     getTranslations("Tenancy"),
     getLocale(),
     getCurrentUser(),
@@ -32,6 +33,7 @@ export default async function TenancyPage({
     getLocationTree(),
     getTenancyInfo(tenancyId),
     getTenancyRentPayments(tenancyId),
+    getTenancyMaintenance(tenancyId),
   ]);
   if (!user || !info) notFound();
   // The tenant opens the page the tenancy_ended notification points to; it
@@ -45,6 +47,9 @@ export default async function TenancyPage({
         info={info}
         payments={payments}
         canRecord={info.my_side === "landlord" && !profile?.is_banned}
+        maintenance={maintenance}
+        userId={user.id}
+        canRaise={info.my_side === "tenant" && info.status === "active" && !profile?.is_banned}
         area={areaLabel(tree, info.area_id, locale)}
         done={typeof done === "string" ? done : undefined}
         back={

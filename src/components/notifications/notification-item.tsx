@@ -22,6 +22,7 @@ import {
   UserRoundMinus,
   UserRoundPlus,
   UserRoundX,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { openNotification } from "@/lib/actions/notification";
@@ -60,6 +61,8 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: Tone }> = {
   tenancy_ended: { icon: DoorOpen, tone: "plain" },
   rent_received: { icon: ReceiptText, tone: "good" },
   rent_receipt_voided: { icon: FileX, tone: "bad" },
+  maintenance_new: { icon: Wrench, tone: "offer" },
+  maintenance_updated: { icon: Wrench, tone: "good" },
 };
 
 const TONE: Record<Tone, string> = {
@@ -86,7 +89,14 @@ export function NotificationItem({
   unreadLabel: string;
 }) {
   const unread = !n.read_at;
-  const { icon: Icon, tone } = LOOK[n.type] ?? { icon: Inbox, tone: "plain" as Tone };
+  // H3: an urgent report and a declined one stand out.
+  const look =
+    n.type === "maintenance_new" && n.data?.priority === "urgent"
+      ? { icon: Wrench, tone: "bad" as Tone }
+      : n.type === "maintenance_updated" && n.data?.status === "declined"
+        ? { icon: Wrench, tone: "bad" as Tone }
+        : LOOK[n.type];
+  const { icon: Icon, tone } = look ?? { icon: Inbox, tone: "plain" as Tone };
 
   return (
     <li>

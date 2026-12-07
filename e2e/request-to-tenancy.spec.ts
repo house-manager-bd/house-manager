@@ -8,7 +8,9 @@ import { accounts, dhakaDate, hasPasswords, logIn, runId, startsWith, T, testPho
 // books, and makes an offer; the member accepts with NID, photo and address,
 // and both sides see the tenancy. The ad is then rented. Since H1 the
 // landlord opens the tenancy from Tenants and the member opens My home; since
-// H2 the landlord records the first rent and both open its receipt.
+// H2 the landlord records the first rent and both open its receipt; since H3
+// the member reports an urgent problem with a photo and the landlord starts
+// work on it with a note.
 //
 // It writes real data. Run it on a laptop against `npm run dev` or against
 // a preview, then delete the data with Query B of docs/testing/demo-setup.md.
@@ -204,6 +206,39 @@ test("a new ad becomes a confirmed tenancy", async ({ browser }) => {
     await seeker.waitForURL(/\/dashboard\/receipts\//);
     await expect(seeker.getByTestId("receipt-no")).toHaveText("0001");
     await expect(seeker.getByTestId("receipt-void-open")).toHaveCount(0);
+  });
+
+  // H3: the member reports an urgent problem with a photo from My home; the
+  // landlord finds it on Maintenance and starts work with a note, which the
+  // member then reads on the request's page.
+  await test.step("the member reports a problem, the landlord starts work on it", async () => {
+    const problem = `E2E ${id}: the kitchen tap leaks and the floor gets wet.`;
+    await seeker.goto("/en/dashboard/home");
+    await seeker.getByTestId("maintenance-raise-open").click();
+    const form = seeker.getByTestId("maintenance-raise-form");
+    await form.getByRole("radio", { name: startsWith(T.Enums.maintenanceCategory.plumbing) }).check();
+    await form.getByRole("radio", { name: startsWith(T.Enums.maintenancePriority.urgent) }).check();
+    await form.getByLabel(T.Maintenance.description, { exact: true }).fill(problem);
+    await form.getByTestId("maintenance-photo-input").setInputFiles(testPhoto(Date.now(), 800, 600));
+    await form.getByRole("button", { name: T.Maintenance.raiseConfirm, exact: true }).click();
+    await seeker.waitForURL(/\/dashboard\/maintenance\//, { timeout: 60_000 });
+    await expect(seeker.getByText(T.Maintenance.doneRaised)).toBeVisible();
+    await expect(seeker.getByTestId("maintenance-photos").locator("img")).toHaveCount(1);
+
+    await landlord.goto("/en/dashboard/maintenance");
+    const building = landlord.getByTestId("maintenance-building").filter({ hasText: `E2E ${id} House` });
+    await building.getByTestId("maintenance-row").first().click();
+    await landlord.waitForURL(/\/dashboard\/maintenance\//);
+    await expect(landlord.getByTestId("maintenance-description")).toHaveText(problem);
+    const update = landlord.getByTestId("maintenance-update-form");
+    await update.getByTestId("maintenance-answer-in_progress").check();
+    await update.getByLabel(T.Maintenance.noteOptional, { exact: true }).fill("The plumber comes tomorrow morning.");
+    await update.getByRole("button", { name: T.Maintenance.updateConfirm, exact: true }).click();
+    await expect(landlord.getByText(T.Maintenance.doneUpdated)).toBeVisible();
+
+    await seeker.reload();
+    await expect(seeker.getByTestId("maintenance-status")).toContainText(T.Enums.maintenanceStatus.in_progress);
+    await expect(seeker.getByTestId("maintenance-history")).toContainText("The plumber comes tomorrow morning.");
   });
 
   await landlord.context().close();

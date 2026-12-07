@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { ChevronRight, House, ImageOff, MapPin, Search } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentProfile, getCurrentUser } from "@/lib/auth";
 import { areaLabel, getLocationTree } from "@/lib/data/locations";
+import { getTenancyMaintenance } from "@/lib/data/maintenance";
 import { getRequestNewestUnread } from "@/lib/data/notifications";
 import { getTenancyRentPayments } from "@/lib/data/rent";
 import { getMyTenancies, getTenancyInfo } from "@/lib/data/tenancies";
@@ -27,10 +28,11 @@ export async function generateMetadata(): Promise<Metadata> {
  * Earlier tenancies are listed below.
  */
 export default async function MyHomePage() {
-  const [t, locale, user, tree, tenancies] = await Promise.all([
+  const [t, locale, user, profile, tree, tenancies] = await Promise.all([
     getTranslations("Tenancy"),
     getLocale(),
     getCurrentUser(),
+    getCurrentProfile(),
     getLocationTree(),
     getMyTenancies(),
   ]);
@@ -38,10 +40,14 @@ export default async function MyHomePage() {
 
   const active = tenancies.filter((r) => r.status === "active");
   const past = tenancies.filter((r) => r.status !== "active");
-  const [only, payments] =
+  const [only, payments, maintenance] =
     active.length === 1
-      ? await Promise.all([getTenancyInfo(active[0].id), getTenancyRentPayments(active[0].id)])
-      : [null, []];
+      ? await Promise.all([
+          getTenancyInfo(active[0].id),
+          getTenancyRentPayments(active[0].id),
+          getTenancyMaintenance(active[0].id),
+        ])
+      : [null, [], []];
   const newestUnread = only ? await getRequestNewestUnread(only.request_id) : null;
 
   return (
@@ -59,6 +65,9 @@ export default async function MyHomePage() {
             payments={payments}
             // My home is the tenant's own page; the tenant never records payments.
             canRecord={false}
+            maintenance={maintenance}
+            userId={user.id}
+            canRaise={only.status === "active" && !profile?.is_banned}
             area={areaLabel(tree, only.area_id, locale)}
             titleAs="h2"
           />

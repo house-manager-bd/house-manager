@@ -225,6 +225,23 @@ export function dbErrorKey(error: { code?: string; message?: string } | null): E
       return "receiptChanged";
     case "void_reason_required":
       return "voidReasonRequired";
+    // H3 maintenance requests
+    case "maintenance_category_required":
+      return "choiceRequired";
+    case "maintenance_description_short":
+      return "maintenanceDescriptionShort";
+    case "maintenance_photo_limit":
+      return "maintenancePhotoLimit";
+    case "maintenance_photo_missing":
+      return "maintenancePhotoMissing";
+    case "maintenance_open_limit":
+      return "maintenanceOpenLimit";
+    case "maintenance_daily_limit":
+      return "maintenanceDailyLimit";
+    case "maintenance_changed":
+      return "maintenanceChanged";
+    case "maintenance_note_required":
+      return "maintenanceNoteRequired";
   }
   switch (error?.code) {
     case "23505":
