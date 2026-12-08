@@ -2,7 +2,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { amountInWords } from "@/lib/amount-words";
 import { formatDate, formatDateTime, formatNumber, formatTaka } from "@/lib/format";
 import { formatMonth, formatReceiptNo } from "@/lib/rent";
-import type { RentReceiptInfoRow } from "@/types/database";
+import type { ReceiptBreakdown, RentReceiptInfoRow } from "@/types/database";
 
 /**
  * One rent receipt (H2), laid out like a page of a printed receipt book, in
@@ -12,9 +12,11 @@ import type { RentReceiptInfoRow } from "@/types/database";
  * its own (the page hides everything else when printing). The print: classes
  * keep the wide, compact layout whatever the printer's page width: Safari on
  * a phone prints at about 545px, below the sm breakpoint, and the stacked
- * phone layout needed two A4 pages.
+ * phone layout needed two A4 pages. Since H4 a receipt for a month with
+ * bills, a discount or an earlier part payment also shows what the month
+ * owed, as written when the receipt was made.
  */
-export function ReceiptView({ info, area }: { info: RentReceiptInfoRow; area: string }) {
+export function ReceiptView({ info, area }: { info: RentReceiptInfoRow & Partial<ReceiptBreakdown>; area: string }) {
   const t = useTranslations("Receipt");
   const tEnum = useTranslations("Enums");
   const locale = useLocale();
@@ -33,8 +35,27 @@ export function ReceiptView({ info, area }: { info: RentReceiptInfoRow; area: st
   ]
     .filter(Boolean)
     .join(", ");
+  // H4: the month's lines as written onto the receipt (empty on H2 receipts and the advance).
+  const lines = info.kind === "rent" ? (info.month_lines ?? []) : [];
+  const monthRent = lines.find((l) => l.kind === "rent")?.amount ?? info.monthly_rent;
+  const hasBills = lines.some((l) => l.kind !== "rent");
+  const monthName = formatMonth(info.for_month ?? "", locale);
   const purpose =
-    info.kind === "advance" ? t("forAdvance") : t("forMonth", { month: formatMonth(info.for_month ?? "", locale) });
+    info.kind === "advance"
+      ? t("forAdvance")
+      : hasBills
+        ? t("forMonthBills", { month: monthName })
+        : t("forMonth", { month: monthName });
+  const total = info.month_total ?? null;
+  const before = info.paid_before ?? 0;
+  // Shown when the month owed more than its rent, or the receipt is not the whole month.
+  const showBreakdown = lines.length > 0 && total !== null && (hasBills || before > 0 || total !== info.amount);
+  const lineName = (l: { kind: string; label: string | null }) =>
+    l.kind === "rent"
+      ? t("lineRent")
+      : l.label && (l.kind === "other" || l.kind === "discount")
+        ? t("lineLabelled", { kind: tEnum(`chargeKind.${l.kind as "other" | "discount"}`), label: l.label })
+        : tEnum(`chargeKind.${l.kind as "electricity" | "gas" | "water" | "service_charge"}`);
 
   const rows: { label: string; value: string; strong?: boolean; testId?: string }[] = [
     { label: t("receivedFrom"), value: tenant, testId: "receipt-tenant" },
@@ -47,7 +68,8 @@ export function ReceiptView({ info, area }: { info: RentReceiptInfoRow; area: st
         ? t("methodWithRef", { method: tEnum(`paymentMethod.${info.method}`), reference: info.reference })
         : tEnum(`paymentMethod.${info.method}`),
     },
-    { label: t("monthlyRent"), value: formatTaka(info.monthly_rent, locale) },
+    // With the month's lines below, the rent is already among them.
+    ...(showBreakdown ? [] : [{ label: t("monthlyRent"), value: formatTaka(monthRent, locale) }]),
   ];
 
   return (
@@ -107,6 +129,38 @@ export function ReceiptView({ info, area }: { info: RentReceiptInfoRow; area: st
           </div>
         ))}
       </dl>
+
+      {showBreakdown && total !== null && (
+        <div className="flex flex-col gap-1.5 rounded-lg border border-slate-300 p-3 text-sm print:gap-1 print:p-2 print:text-[12px]" data-testid="receipt-breakdown">
+          <p className="text-xs font-semibold text-slate-600">{t("breakdownTitle", { month: monthName })}</p>
+          <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5">
+            {lines.map((l, i) => (
+              <div key={i} className="contents">
+                <dt className="min-w-0 break-words">{lineName(l)}</dt>
+                <dd className="text-right whitespace-nowrap tabular-nums">
+                  {l.kind === "discount" ? `− ${formatTaka(l.amount, locale)}` : formatTaka(l.amount, locale)}
+                </dd>
+              </div>
+            ))}
+            <dt className="mt-1 border-t border-slate-300 pt-1 font-semibold">{t("monthTotal")}</dt>
+            <dd className="mt-1 border-t border-slate-300 pt-1 text-right font-semibold whitespace-nowrap tabular-nums" data-testid="receipt-month-total">
+              {formatTaka(total, locale)}
+            </dd>
+            {before > 0 && (
+              <>
+                <dt className="text-slate-600">{t("paidBefore")}</dt>
+                <dd className="text-right whitespace-nowrap tabular-nums">{formatTaka(before, locale)}</dd>
+              </>
+            )}
+            <dt className="text-slate-600">{t("thisReceipt")}</dt>
+            <dd className="text-right whitespace-nowrap tabular-nums">{formatTaka(info.amount, locale)}</dd>
+            <dt className="text-slate-600">{t("leftAfter")}</dt>
+            <dd className="text-right font-medium whitespace-nowrap tabular-nums" data-testid="receipt-left-after">
+              {formatTaka(Math.max(total - before - info.amount, 0), locale)}
+            </dd>
+          </dl>
+        </div>
+      )}
 
       {void_ && (
         <div className="relative rounded-lg border border-red-300 bg-red-50 p-3 text-sm print:p-2" data-testid="receipt-void">

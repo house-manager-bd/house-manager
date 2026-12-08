@@ -5,7 +5,7 @@ import { getCurrentProfile, getCurrentUser } from "@/lib/auth";
 import { areaLabel, getLocationTree } from "@/lib/data/locations";
 import { getTenancyMaintenance } from "@/lib/data/maintenance";
 import { getRequestNewestUnread } from "@/lib/data/notifications";
-import { getTenancyRentPayments } from "@/lib/data/rent";
+import { getAdBillingHints, getTenancyRentExtras, getTenancyRentPayments } from "@/lib/data/rent";
 import { getTenancyInfo } from "@/lib/data/tenancies";
 import { MarkRequestNotificationsRead } from "@/components/notifications/mark-request-read";
 import { TenancyView } from "@/components/tenancies/tenancy-view";
@@ -25,7 +25,7 @@ export default async function TenancyPage({
   searchParams,
 }: PageProps<"/[locale]/dashboard/tenancies/[tenancyId]">) {
   const [{ tenancyId }, { done }] = await Promise.all([params, searchParams]);
-  const [t, locale, user, profile, tree, info, payments, maintenance] = await Promise.all([
+  const [t, locale, user, profile, tree, info, payments, extras, maintenance] = await Promise.all([
     getTranslations("Tenancy"),
     getLocale(),
     getCurrentUser(),
@@ -33,12 +33,17 @@ export default async function TenancyPage({
     getLocationTree(),
     getTenancyInfo(tenancyId),
     getTenancyRentPayments(tenancyId),
+    getTenancyRentExtras(tenancyId),
     getTenancyMaintenance(tenancyId),
   ]);
   if (!user || !info) notFound();
   // The tenant opens the page the tenancy_ended notification points to; it
   // carries the tenancy's request, so it is marked read here too.
-  const newestUnread = info.my_side === "tenant" ? await getRequestNewestUnread(info.request_id) : null;
+  const [newestUnread, adHints] = await Promise.all([
+    info.my_side === "tenant" ? getRequestNewestUnread(info.request_id) : null,
+    // H4: what the ad said about bills, as hints for the landlord's bill form.
+    info.my_side === "landlord" ? getAdBillingHints(info.listing_id) : null,
+  ]);
 
   return (
     <>
@@ -47,6 +52,8 @@ export default async function TenancyPage({
         info={info}
         payments={payments}
         canRecord={info.my_side === "landlord" && !profile?.is_banned}
+        extras={extras}
+        adHints={adHints}
         maintenance={maintenance}
         userId={user.id}
         canRaise={info.my_side === "tenant" && info.status === "active" && !profile?.is_banned}

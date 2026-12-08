@@ -10,7 +10,8 @@ import { accounts, dhakaDate, hasPasswords, logIn, runId, startsWith, T, testPho
 // landlord opens the tenancy from Tenants and the member opens My home; since
 // H2 the landlord records the first rent and both open its receipt; since H3
 // the member reports an urgent problem with a photo and the landlord starts
-// work on it with a note.
+// work on it with a note; since H4 the landlord adds an electricity bill to
+// the paid month and records it, and the receipt shows the month's lines.
 //
 // It writes real data. Run it on a laptop against `npm run dev` or against
 // a preview, then delete the data with Query B of docs/testing/demo-setup.md.
@@ -239,6 +240,43 @@ test("a new ad becomes a confirmed tenancy", async ({ browser }) => {
     await seeker.reload();
     await expect(seeker.getByTestId("maintenance-status")).toContainText(T.Enums.maintenanceStatus.in_progress);
     await expect(seeker.getByTestId("maintenance-history")).toContainText("The plumber comes tomorrow morning.");
+  });
+
+  // H4: the building shows on Rent collection; the landlord adds an
+  // electricity bill of 1,200 to the month paid above, records it, and the
+  // receipt (0002) shows the month's rent and bill. The member sees the bill.
+  await test.step("the landlord adds a bill and records it, the member sees it", async () => {
+    await landlord.goto("/en/dashboard/collection");
+    const card = landlord.getByTestId("collection-building").filter({ hasText: `E2E ${id} House` });
+    await expect(card).toBeVisible();
+    await expect(card.getByTestId("collection-units")).toContainText("1 unit");
+
+    await landlord.goto("/en/dashboard/tenants");
+    const building = landlord.getByTestId("tenants-building").filter({ hasText: `E2E ${id} House` });
+    await building.getByTestId("tenancy-row").first().click();
+    await landlord.waitForURL(/\/dashboard\/tenancies\//);
+    await landlord.getByTestId("bills-add-open").click();
+    const form = landlord.getByTestId("bills-add-form");
+    await form.getByTestId("bills-amount-electricity").fill("1200");
+    await form.getByTestId("bills-add-confirm").click();
+    await landlord.waitForURL(/done=bills/);
+    await expect(landlord.getByText(T.Bills.doneBills)).toBeVisible();
+    await expect(landlord.getByTestId("bills-line")).toHaveCount(1);
+
+    await landlord.getByTestId("rent-record-open").click();
+    const record = landlord.getByTestId("rent-record-form");
+    await expect(record.getByLabel(T.Rent.amount, { exact: true })).toHaveValue("1200");
+    await record.getByRole("radio", { name: T.Enums.paymentMethod.cash, exact: true }).check();
+    await record.getByRole("button", { name: T.Rent.recordConfirm, exact: true }).click();
+    await landlord.waitForURL(/\/dashboard\/receipts\//);
+    await expect(landlord.getByTestId("receipt-no")).toHaveText("0002");
+    await expect(landlord.getByTestId("receipt-breakdown")).toContainText(T.Enums.chargeKind.electricity);
+    await expect(landlord.getByTestId("receipt-month-total")).toHaveText("৳ 19,200");
+    await expect(landlord.getByTestId("receipt-left-after")).toHaveText("৳ 0");
+
+    await seeker.goto("/en/dashboard/home");
+    await expect(seeker.getByTestId("bills-line")).toHaveCount(1);
+    await expect(seeker.getByTestId("bills-add-open")).toHaveCount(0);
   });
 
   await landlord.context().close();

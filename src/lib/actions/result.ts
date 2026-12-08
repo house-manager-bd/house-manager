@@ -238,6 +238,23 @@ export function dbErrorKey(error: { code?: string; message?: string } | null): E
       return "maintenanceOpenLimit";
     case "maintenance_daily_limit":
       return "maintenanceDailyLimit";
+    // H4 bills and dues
+    case "charge_label_required":
+      return "chargeLabelRequired";
+    case "charge_limit":
+      return "chargeLimit";
+    case "charge_below_paid":
+      return "chargeBelowPaid";
+    case "charge_changed":
+      return "chargeChanged";
+    case "rent_change_paid":
+      return "rentChangePaid";
+    case "rent_unchanged":
+      return "rentUnchanged";
+    case "rent_invalid":
+      return "numberRange";
+    case "due_day_invalid":
+      return "dueDayInvalid";
     case "maintenance_changed":
       return "maintenanceChanged";
     case "maintenance_note_required":

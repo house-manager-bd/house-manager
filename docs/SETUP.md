@@ -407,6 +407,7 @@ Good to know:
 - Change a value later: `select vault.update_secret((select id from vault.secrets where name = 'house_manager_cron_secret'), '<new secret>');` (and the same new value on Vercel).
 - The first run after the F10 migration expires the ads that are past their 30 days. The migration gave every live ad at least 7 more days, so each poster gets the 3 day reminder first.
 - The demo project needs steps 3 and 4 too (with its own site address if it uses another Vercel project).
+- Since H4 the job also reminds tenants on their rent due day, but only when a switch is on. Turn it on once H4 is merged (the H4 migration leaves it off, because a site without H4 cannot show the reminders): `update private.app_switches set enabled = true where name = 'rent_due_reminders' returning *;` Turn it off the same way with `false`. An admin's **Run now** then shows "... rent reminders".
 
 ### 8.10 Keep-alive and Google Search Console (F12)
 **Keep-alive.** Supabase pauses a free project after about a week with too little database activity, and a paused project takes the site down until someone restores it in the dashboard. Supabase Cron (8.9) runs inside the database, so it may not count, and it stops when the project pauses. The workflow `.github/workflows/keep-alive.yml` runs on GitHub on Monday and Thursday at 09:17 Dhaka time: it opens the live search page (which reads the database) and asks each Supabase project it has secrets for for one public row.

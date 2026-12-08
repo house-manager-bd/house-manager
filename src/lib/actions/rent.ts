@@ -4,9 +4,16 @@ import { revalidatePath } from "next/cache";
 import { sendNotificationEmailsLater } from "@/lib/email/deliver";
 import { createClient } from "@/lib/supabase/server";
 import {
+  addChargesSchema,
+  chargeIdSchema,
+  dueDaySchema,
   recordPaymentSchema,
+  rentChangeSchema,
   voidReceiptSchema,
+  type AddChargesInput,
+  type DueDayInput,
   type RecordPaymentInput,
+  type RentChangeInput,
   type VoidReceiptInput,
 } from "@/lib/validation/rent";
 import { dbErrorKey, fromZodError, type ActionResult } from "./result";
@@ -54,6 +61,74 @@ export async function voidRentReceipt(input: VoidReceiptInput): Promise<ActionRe
   const { error } = await supabase.rpc("void_rent_receipt", {
     p_receipt_id: v.receiptId,
     p_reason: v.reason,
+  });
+  if (error) return { ok: false, error: dbErrorKey(error) };
+  revalidatePath("/[locale]/dashboard", "layout");
+  sendNotificationEmailsLater();
+  return { ok: true };
+}
+
+// H4 bills and dues. The tenant is told about each change in the app and by
+// email (rent_dues_changed), so every action sends the waiting emails.
+
+/** The landlord side adds bills (and discounts) to one month. Returns how many lines were added. */
+export async function addRentCharges(input: AddChargesInput): Promise<ActionResult<{ count: number }>> {
+  const parsed = addChargesSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  const v = parsed.data;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("add_rent_charges", {
+    p_tenancy_id: v.tenancyId,
+    p_for_month: v.month,
+    p_lines: v.lines.map((l) => ({ kind: l.kind, label: l.label ?? null, amount: l.amount })),
+  });
+  if (error || typeof data !== "number") return { ok: false, error: dbErrorKey(error) };
+  revalidatePath("/[locale]/dashboard", "layout");
+  sendNotificationEmailsLater();
+  return { ok: true, data: { count: data } };
+}
+
+/** The landlord side removes a wrong bill or discount (it is kept as removed). */
+export async function removeRentCharge(chargeId: string): Promise<ActionResult> {
+  if (!chargeIdSchema.safeParse(chargeId).success) return { ok: false, error: "generic" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("remove_rent_charge", { p_charge_id: chargeId });
+  if (error) return { ok: false, error: dbErrorKey(error) };
+  revalidatePath("/[locale]/dashboard", "layout");
+  sendNotificationEmailsLater();
+  return { ok: true };
+}
+
+/** The landlord side sets a new monthly rent from a month on. */
+export async function setRentChange(input: RentChangeInput): Promise<ActionResult> {
+  const parsed = rentChangeSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  const v = parsed.data;
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_rent_change", {
+    p_tenancy_id: v.tenancyId,
+    p_from_month: v.fromMonth,
+    p_monthly_rent: v.monthlyRent,
+  });
+  if (error) return { ok: false, error: dbErrorKey(error) };
+  revalidatePath("/[locale]/dashboard", "layout");
+  sendNotificationEmailsLater();
+  return { ok: true };
+}
+
+/** The landlord side records the agreed due day (or goes back to the Act's 15th of the next month). */
+export async function setRentDueDay(input: DueDayInput): Promise<ActionResult> {
+  const parsed = dueDaySchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  const v = parsed.data;
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_rent_due_day", {
+    p_tenancy_id: v.tenancyId,
+    p_due_day: v.dueDay,
+    p_next_month: v.dueDay === null ? null : v.nextMonth,
   });
   if (error) return { ok: false, error: dbErrorKey(error) };
   revalidatePath("/[locale]/dashboard", "layout");

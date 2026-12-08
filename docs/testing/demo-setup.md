@@ -80,16 +80,19 @@ select (select count(*) from public.buildings) as buildings_left,
        (select count(*) from public.tenancies) as tenancies_left,
        (select count(*) from public.notifications) as notifications_left,
        (select count(*) from public.rent_payments) as receipts_left,
-       (select count(*) from public.maintenance_requests) as maintenance_left;
+       (select count(*) from public.maintenance_requests) as maintenance_left,
+       (select count(*) from public.rent_charges) as bills_left;
 ```
 
-Expected the first time (before any demo account exists): `0 | 0 | 0 | 0 | 0 | 0 | 0`. Later runs leave the demo accounts' rows, so the numbers are the demo data.
+Expected the first time (before any demo account exists): `0 | 0 | 0 | 0 | 0 | 0 | 0 | 0`. Later runs leave the demo accounts' rows, so the numbers are the demo data.
 
 Query B is safe to run again (after each test or E2E run). Its admin overview clean-up also removes "Recent decisions" rows whose ad was deleted.
 
 H2 (rent ledger and receipts) added the first step and the `receipts_left` column. Receipts are never deleted by the app, so the clean-up deletes the test tenancies' receipts itself, before the tenancies. The `rent_received` and `rent_receipt_voided` notifications go with the requests and notifications. Each building's receipt numbering (`private.rent_receipt_counters`) goes with its building, so a demo building's receipt book still starts at 1.
 
 H3 (maintenance requests) added the second step and the `maintenance_left` column. A tenancy with maintenance requests cannot be deleted either, so the clean-up deletes the test tenancies' requests (and with them their updates) before the tenancies. The `maintenance_new` and `maintenance_updated` notifications go with the requests and notifications.
+
+H4 (bills and dues) added the `bills_left` column (bill and discount lines on every tenancy left). No new step is needed: H4's tables (`rent_charges`, `rent_changes`, `rent_due_days` and the sent reminders) go with their tenancy when the tenancy is deleted. The `rent_dues_changed` and `rent_due_reminder` notifications go with the requests and notifications. Query B needs the H4 migration to have run (the `bills_left` column reads `rent_charges`); before it, leave that last line out.
 
 Then by hand: **Storage**, bucket **tenant-docs**: delete every folder (tenant photos from tests), and since H3 bucket **maintenance-photos**: delete every folder whose name is a test account's user id (photos of test maintenance requests; leave a demo tenant's folder if the demo has one). The photo files of deleted ads stay in **listing-photos**; they are no longer linked anywhere, so they do no harm (you may delete the old folders by hand).
 
