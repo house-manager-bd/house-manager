@@ -11,7 +11,9 @@ import { accounts, dhakaDate, hasPasswords, logIn, runId, startsWith, T, testPho
 // H2 the landlord records the first rent and both open its receipt; since H3
 // the member reports an urgent problem with a photo and the landlord starts
 // work on it with a note; since H4 the landlord adds an electricity bill to
-// the paid month and records it, and the receipt shows the month's lines.
+// the paid month and records it, and the receipt shows the month's lines;
+// since H5 the member fills in the DMP tenant form and the landlord prepares
+// the rental agreement, and each side opens the other's paper.
 //
 // It writes real data. Run it on a laptop against `npm run dev` or against
 // a preview, then delete the data with Query B of docs/testing/demo-setup.md.
@@ -32,6 +34,7 @@ test("a new ad becomes a confirmed tenancy", async ({ browser }) => {
   const landlord = await signedIn(browser, accounts.landlord);
   let listingId = "";
   let requestId = "";
+  let memberNid = "";
 
   await test.step("landlord adds a building", async () => {
     await landlord.goto("/en/dashboard/properties/new?next=post");
@@ -157,6 +160,7 @@ test("a new ad becomes a confirmed tenancy", async ({ browser }) => {
     await seeker.goto(`/en/dashboard/requests/${requestId}`);
     await seeker.getByRole("button", { name: T.Offer.accept, exact: true }).click();
     const nid = String(Date.now()).slice(-10);
+    memberNid = nid;
     await seeker.getByLabel(T.Offer.nid, { exact: true }).fill(nid);
     await seeker.locator('input[type="file"]').setInputFiles(testPhoto(Date.now(), 800, 800));
     await seeker.getByLabel(T.Offer.permanentAddress, { exact: true }).fill("Village Test, Post Office Test, Savar, Dhaka");
@@ -277,6 +281,66 @@ test("a new ad becomes a confirmed tenancy", async ({ browser }) => {
     await seeker.goto("/en/dashboard/home");
     await expect(seeker.getByTestId("bills-line")).toHaveCount(1);
     await expect(seeker.getByTestId("bills-add-open")).toHaveCount(0);
+  });
+
+  // H5: the member fills in the DMP tenant form from My home; the landlord
+  // prepares the rental agreement with their own details; each opens the
+  // other's paper, and the full NID shows only after Show.
+  await test.step("the member fills in the DMP form, the landlord prepares the agreement", async () => {
+    await seeker.goto("/en/dashboard/home");
+    await seeker.getByTestId("papers-dmp-edit").click();
+    await seeker.waitForURL(/\/dmp-form\/edit/);
+    const form = seeker.getByTestId("dmp-edit-form");
+    await form.getByTestId("dmp-edit-father").fill(`E2E ${id} Father`);
+    await form.getByTestId("dmp-edit-birth").fill("1990-04-12");
+    await form.getByTestId("dmp-edit-marital-married").check();
+    await form.getByTestId("dmp-edit-emergency-name").fill("Karim Hasan");
+    await form.getByTestId("dmp-edit-emergency-relation").fill("Brother");
+    await form.getByTestId("dmp-edit-emergency-phone").fill("01911000009");
+    await form.getByTestId("dmp-edit-emergency-address").fill("House 9, Road 2, Uttara, Dhaka");
+    await form.getByTestId("dmp-edit-member-add").click();
+    await form.getByTestId("dmp-edit-member-name").fill("Salma Begum");
+    await form.getByTestId("dmp-edit-member-age").fill("32");
+    await form.getByTestId("dmp-edit-save").click();
+    await seeker.waitForURL(/\/dmp-form\?done=saved/);
+    await expect(seeker.getByText(T.DmpForm.doneSaved)).toBeVisible();
+    await expect(seeker.getByTestId("dmp-father")).toHaveText(`E2E ${id} Father`);
+    await expect(seeker.getByTestId("dmp-member-row")).toHaveCount(1);
+    await expect(seeker.getByTestId("dmp-nid")).toContainText(memberNid.slice(-4));
+    await expect(seeker.getByTestId("dmp-nid")).not.toContainText(memberNid);
+
+    await landlord.goto("/en/dashboard/tenants");
+    const building = landlord.getByTestId("tenants-building").filter({ hasText: `E2E ${id} House` });
+    await building.getByTestId("tenancy-row").first().click();
+    await landlord.waitForURL(/\/dashboard\/tenancies\//);
+    await expect(landlord.getByTestId("papers-dmp-badge")).toHaveText(T.Papers.badgeFilled);
+    await landlord.getByTestId("papers-agreement-edit").click();
+    await landlord.waitForURL(/\/agreement\/edit/);
+    const terms = landlord.getByTestId("agreement-edit-form");
+    await terms.getByTestId("agreement-edit-rent-notice").fill("90");
+    await terms.getByTestId("agreement-edit-end-notice").fill("60");
+    await terms.getByTestId("agreement-edit-advance-days").fill("30");
+    await terms.getByTestId("agreement-edit-own-father").fill(`E2E ${id} Owner Father`);
+    await terms.getByTestId("agreement-edit-own-address").fill("House 1, Road 1, Mirpur 10, Dhaka");
+    await terms.getByTestId("agreement-edit-save").click();
+    await landlord.waitForURL(/\/agreement\?done=saved/);
+    await expect(landlord.getByText(T.Agreement.doneSaved)).toBeVisible();
+    await expect(landlord.getByTestId("agreement-first-party")).toContainText(`E2E ${id} Owner Father`);
+    await expect(landlord.getByTestId("agreement-second-party")).toContainText(`E2E ${id} Father`);
+    await expect(landlord.getByTestId("agreement-rent")).toContainText("18,000");
+
+    await landlord.goto(landlord.url().replace(/\/agreement.*$/, "/dmp-form"));
+    await expect(landlord.getByTestId("dmp-father")).toHaveText(`E2E ${id} Father`);
+    await landlord.getByTestId("paper-nid-toggle").click();
+    await landlord.waitForURL(/nid=show/);
+    await expect(landlord.getByTestId("dmp-nid")).toHaveText(memberNid);
+
+    await seeker.goto("/en/dashboard/home");
+    await expect(seeker.getByTestId("papers-agreement-badge")).toHaveText(T.Papers.badgeReady);
+    await seeker.getByTestId("papers-agreement-open").click();
+    await seeker.waitForURL(/\/agreement$/);
+    await expect(seeker.getByTestId("agreement-term")).toContainText("12");
+    await expect(seeker.getByTestId("paper-edit")).toHaveCount(0);
   });
 
   await landlord.context().close();

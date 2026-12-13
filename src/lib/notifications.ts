@@ -65,6 +65,7 @@ const KNOWN_TYPES: Record<NotificationType, true> = {
   maintenance_updated: true,
   rent_dues_changed: true,
   rent_due_reminder: true,
+  tenancy_papers: true,
 };
 
 /**
@@ -120,7 +121,11 @@ export type NotificationTextKey =
   | "duesBillRemoved"
   | "duesRentChanged"
   | "duesDueDay"
-  | "rentDueReminder";
+  | "rentDueReminder"
+  | "papersDmpFilled"
+  | "papersDmpChanged"
+  | "papersAgreementReady"
+  | "papersAgreementChanged";
 
 type OneTextType = Exclude<
   NotificationType,
@@ -132,6 +137,7 @@ type OneTextType = Exclude<
   | "maintenance_new"
   | "maintenance_updated"
   | "rent_dues_changed"
+  | "tenancy_papers"
 >;
 
 const TEXT_KEYS: Record<OneTextType, NotificationTextKey> = {
@@ -181,6 +187,11 @@ export function notificationTextKey(type: NotificationType, data: NotificationDa
     if (data.change === "due_day") return "duesDueDay";
     return "duesBillsAdded";
   }
+  // H5: which paper, and whether it was there before.
+  if (type === "tenancy_papers") {
+    if (data.paper === "dmp_form") return data.changed ? "papersDmpChanged" : "papersDmpFilled";
+    return data.changed ? "papersAgreementChanged" : "papersAgreementReady";
+  }
   return TEXT_KEYS[type];
 }
 
@@ -227,6 +238,10 @@ export function notificationTarget(
   ) {
     const anchor = n.type === "rent_dues_changed" ? "#bills" : "#rent";
     return { href: `/dashboard/tenancies/${n.data.tenancy_id}${anchor}`, kind: "tenancy" };
+  }
+  // H5: the papers on the tenancy's page.
+  if (n.type === "tenancy_papers" && n.data?.tenancy_id && UUID_RE.test(n.data.tenancy_id)) {
+    return { href: `/dashboard/tenancies/${n.data.tenancy_id}#papers`, kind: "tenancy" };
   }
   if (n.request_id) return { href: `/dashboard/requests/${n.request_id}`, kind: "request" };
   if ((n.type === "ad_approved" || n.type === "ad_restored") && n.listing_id) {

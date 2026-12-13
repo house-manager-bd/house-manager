@@ -11,6 +11,7 @@ import {
   DoorOpen,
   Eye,
   EyeOff,
+  FileSignature,
   FileX,
   Handshake,
   HandCoins,
@@ -67,6 +68,7 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: Tone }> = {
   maintenance_updated: { icon: Wrench, tone: "good" },
   rent_dues_changed: { icon: Zap, tone: "plain" },
   rent_due_reminder: { icon: HandCoins, tone: "offer" },
+  tenancy_papers: { icon: FileSignature, tone: "good" },
 };
 
 const TONE: Record<Tone, string> = {

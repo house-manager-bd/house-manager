@@ -15,9 +15,10 @@ const PRINT_WAIT_MS = 1200;
  * happens there (H3 fix): when no print window opens within about a second
  * (no beforeprint event and no switch to print media), a note under the
  * button explains how to print from Chrome's Share menu or from Safari.
- * Browsers that print normally never show it. H5's print pages reuse it.
+ * Browsers that print normally never show it. H5's print pages (the DMP
+ * form and the agreement) reuse it with their own test id.
  */
-export function PrintButton() {
+export function PrintButton({ testId = "receipt-print" }: { testId?: string }) {
   const t = useTranslations("Receipt");
   const [fallback, setFallback] = useState(false);
   const timer = useRef<number | null>(null);
@@ -59,7 +60,7 @@ export function PrintButton() {
 
   return (
     <>
-      <Button type="button" onClick={print} data-testid="receipt-print">
+      <Button type="button" onClick={print} data-testid={testId}>
         <Printer aria-hidden />
         {t("print")}
       </Button>

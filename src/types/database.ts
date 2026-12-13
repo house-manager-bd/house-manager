@@ -551,6 +551,104 @@ export type RentDueDayRow = {
   updated_at: string;
 };
 
+/** H5: the DMP tenant form's choices (public.tenant_dmp_forms). */
+export type MaritalStatus = "single" | "married" | "widowed" | "divorced";
+export type Religion = "islam" | "hinduism" | "buddhism" | "christianity" | "other";
+/** H5: who pays a utility in the agreement (public.tenancy_agreements). */
+export type UtilityPayer = "tenant" | "landlord";
+export type UtilityPayerOrNone = UtilityPayer | "none";
+
+/** H5: a family or mess member who lives with the tenant (DMP form item 11). */
+export type DmpMember = { name: string; age: number; occupation: string | null; phone: string | null };
+
+/** H5: the rest of the DMP tenant registration form, as the tenant filled it in. */
+export type DmpFormRow = {
+  tenancy_id: string;
+  father_name: string;
+  birth_date: string;
+  marital_status: MaritalStatus;
+  religion: Religion | null;
+  education: string | null;
+  occupation: string;
+  workplace: string | null;
+  email: string | null;
+  emergency_name: string;
+  emergency_relation: string;
+  emergency_phone: string;
+  emergency_address: string;
+  members: DmpMember[];
+  worker_name: string | null;
+  worker_phone: string | null;
+  worker_address: string | null;
+  driver_name: string | null;
+  driver_phone: string | null;
+  driver_address: string | null;
+  prev_landlord_name: string | null;
+  prev_landlord_phone: string | null;
+  prev_address: string | null;
+  leave_reason: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** H5: the terms the landlord side typed for the rental agreement. */
+export type AgreementRow = {
+  tenancy_id: string;
+  term_months: number;
+  rent_notice_days: number | null;
+  end_notice_days: number | null;
+  advance_return_days: number | null;
+  electricity_by: UtilityPayer;
+  electricity_meter: string | null;
+  gas_by: UtilityPayerOrNone;
+  water_by: UtilityPayer;
+  service_by: UtilityPayerOrNone;
+  service_amount: number | null;
+  furnishings: string | null;
+  extra_terms: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** H5: one row of public.tenancy_papers(): both papers and what they print, for the tenancy's two sides. */
+export type TenancyPapersRow = {
+  my_side: "tenant" | "landlord";
+  dmp: DmpFormRow | null;
+  agreement: AgreementRow | null;
+  unit_size_sqft: number | null;
+  unit_bedrooms: number | null;
+  unit_furnishing: Furnishing;
+  /** The ad's contact number. */
+  ad_phone: string | null;
+  /** The owner named on a caretaker's ad. */
+  ad_owner_name: string | null;
+  ad_electricity: ElectricityBilling | null;
+  ad_water: WaterBilling | null;
+  ad_gas: GasBilling | null;
+  ad_service_charge: number | null;
+  /** H4: the agreed due day (null: the Act's 15th of the next month). */
+  due_day: number | null;
+  due_next_month: boolean | null;
+  /** F8: what the tenant shared on accepting (NID still encrypted). */
+  tenant_nid_encrypted: string | null;
+  tenant_nid_last4: string | null;
+  tenant_permanent_address: string | null;
+  tenant_photo_path: string | null;
+  tenant_phone: string | null;
+  /** The ad's poster is the agreement's first party (posted as owner or subletting tenant). */
+  first_party_is_poster: boolean;
+  /** The caller is that first party, so they type their own details. */
+  first_party_is_me: boolean;
+  first_party_father_name: string | null;
+  first_party_nid_encrypted: string | null;
+  first_party_nid_last4: string | null;
+  first_party_address: string | null;
+  /** The tenant of an active tenancy, not suspended. */
+  can_edit_dmp: boolean;
+  /** The landlord side of an active tenancy, not suspended. */
+  can_edit_agreement: boolean;
+};
+
 /** H4: one line of a receipt's month, as written when the receipt was made. */
 export type ReceiptMonthLine = { kind: "rent" | ChargeKind; label: string | null; amount: number };
 
@@ -912,7 +1010,9 @@ export type NotificationType =
   | "maintenance_updated"
   // H4
   | "rent_dues_changed"
-  | "rent_due_reminder";
+  | "rent_due_reminder"
+  // H5
+  | "tenancy_papers";
 
 /** What the triggers copy into a notification at that moment (F9). Each type uses some of it. */
 export type NotificationData = {
@@ -960,6 +1060,8 @@ export type NotificationData = {
   next_month?: boolean;
   /** H4 rent_due_reminder: the day the month is due by (rent holds what is still due). */
   due_by?: string;
+  /** H5 tenancy_papers: which paper (changed above is false the first time). */
+  paper?: "dmp_form" | "agreement";
 };
 
 export type NotificationRow = {
@@ -1314,6 +1416,15 @@ export type Database = {
       void_rent_receipt: { Args: { p_receipt_id: string; p_reason: string }; Returns: undefined };
       tenancy_rent_payments: { Args: { p_tenancy_id: string }; Returns: RentPaymentRow[] };
       rent_receipt_info: { Args: { p_receipt_id: string }; Returns: RentReceiptInfoRow[] };
+      /** H5 DMP form and agreement. */
+      save_dmp_form: { Args: { p_tenancy_id: string; p_form: Json }; Returns: undefined };
+      save_tenancy_agreement: { Args: { p_tenancy_id: string; p_terms: Json }; Returns: undefined };
+      save_landlord_details: {
+        Args: { p_father_name: string; p_address: string; p_nid_encrypted: string | null; p_nid_last4: string | null };
+        Returns: undefined;
+      };
+      tenancy_papers: { Args: { p_tenancy_id: string }; Returns: TenancyPapersRow[] };
+      mark_papers_notifications_read: { Args: { p_tenancy_id: string }; Returns: number };
       /** H4 bills and dues. add_rent_charges returns how many lines were added. */
       add_rent_charges: {
         Args: { p_tenancy_id: string; p_for_month: string; p_lines: Json };

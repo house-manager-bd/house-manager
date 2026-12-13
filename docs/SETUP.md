@@ -294,7 +294,7 @@ The free plan allows 200 Realtime connections at once (each open tab is one), fa
 Since F8 the `rental_requests` table is in the same publication, so an offer, an acceptance or a decline shows on the other person's open page without reloading.
 
 ### 8.7 NID encryption key (F8)
-When a member accepts an offer, the server encrypts their NID number before saving it (plan section 1.5). The key is a secret that lives only in Vercel and in each laptop's `.env.local`, never in the repo or the database. Without it, accepting an offer shows "Accepting offers is not set up on this site yet".
+When a member accepts an offer, the server encrypts their NID number before saving it (plan section 1.5). The key is a secret that lives only in Vercel and in each laptop's `.env.local`, never in the repo or the database. Without it, accepting an offer shows "Accepting offers is not set up on this site yet". Since H5 the same key also encrypts a landlord's own NID number for their rental agreements (nothing new to set up; never change the key, or both kinds of saved numbers become unreadable).
 
 1. Make one key, once, on any laptop with Node:
    ```
