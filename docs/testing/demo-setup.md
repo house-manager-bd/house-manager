@@ -86,10 +86,11 @@ select (select count(*) from public.buildings) as buildings_left,
        (select count(*) from public.maintenance_requests) as maintenance_left,
        (select count(*) from public.rent_charges) as bills_left,
        (select count(*) from public.tenant_dmp_forms) + (select count(*) from public.tenancy_agreements)
-         + (select count(*) from public.landlord_details) as papers_left;
+         + (select count(*) from public.landlord_details) as papers_left,
+       (select count(*) from public.building_notices) + (select count(*) from public.building_alerts) as board_left;
 ```
 
-Expected the first time (before any demo account exists): `0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0`. Later runs leave the demo accounts' rows, so the numbers are the demo data.
+Expected the first time (before any demo account exists): `0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0`. Later runs leave the demo accounts' rows, so the numbers are the demo data.
 
 Query B is safe to run again (after each test or E2E run). Its admin overview clean-up also removes "Recent decisions" rows whose ad was deleted.
 
@@ -100,6 +101,8 @@ H3 (maintenance requests) added the second step and the `maintenance_left` colum
 H4 (bills and dues) added the `bills_left` column (bill and discount lines on every tenancy left). No new step is needed: H4's tables (`rent_charges`, `rent_changes`, `rent_due_days` and the sent reminders) go with their tenancy when the tenancy is deleted. The `rent_dues_changed` and `rent_due_reminder` notifications go with the requests and notifications. Query B needs the H4 migration to have run (the `bills_left` column reads `rent_charges`); before it, leave that last line out.
 
 H5 (DMP form and rental agreement) added the `landlord_details` step and the `papers_left` column (DMP forms, agreements and members' own agreement details left). DMP forms and agreements go with their tenancy when the tenancy is deleted; a member's own details (father's name, encrypted NID, address) belong to the account, so the clean-up deletes the test accounts' rows itself. The `tenancy_papers` notifications go with the requests and notifications. Query B needs the H5 migration to have run (the new step and column read its tables); before it, leave those lines out.
+
+H6 (notice board and emergency alerts) added the `board_left` column (notices and emergency alerts left). No new step is needed: notices and alerts go with their building (and a rent change notice, the tenants' read marks and an alert's list of members with their tenancy) when the clean-up deletes the test tenancies and buildings. The `building_notice` and `building_alert` notifications go with the notifications. Query B needs the H6 migration to have run (the `board_left` column reads its tables); before it, leave that line out.
 
 Then by hand: **Storage**, bucket **tenant-docs**: delete every folder (tenant photos from tests), and since H3 bucket **maintenance-photos**: delete every folder whose name is a test account's user id (photos of test maintenance requests; leave a demo tenant's folder if the demo has one). The photo files of deleted ads stay in **listing-photos**; they are no longer linked anywhere, so they do no harm (you may delete the old folders by hand).
 

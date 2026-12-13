@@ -1,5 +1,5 @@
 import type { createTranslator } from "next-intl";
-import { formatDate, formatDateTime, formatTaka, formatTime, formatVisitDay } from "@/lib/format";
+import { dhakaDay, formatDate, formatDateTime, formatTaka, formatTime, formatVisitDay } from "@/lib/format";
 import { formatMonth, formatReceiptNo } from "@/lib/rent";
 import type { NotificationData, NotificationRow, NotificationType } from "@/types/database";
 import type messages from "../../messages/en.json";
@@ -66,6 +66,8 @@ const KNOWN_TYPES: Record<NotificationType, true> = {
   rent_dues_changed: true,
   rent_due_reminder: true,
   tenancy_papers: true,
+  building_notice: true,
+  building_alert: true,
 };
 
 /**
@@ -125,7 +127,16 @@ export type NotificationTextKey =
   | "papersDmpFilled"
   | "papersDmpChanged"
   | "papersAgreementReady"
-  | "papersAgreementChanged";
+  | "papersAgreementChanged"
+  | "noticeGeneral"
+  | "noticeWaterOff"
+  | "noticePowerOff"
+  | "noticeGasOff"
+  | "noticeRentChange"
+  | "alertRaised"
+  | "alertRaisedUnit"
+  | "alertAllClear"
+  | "alertFalseAlarm";
 
 type OneTextType = Exclude<
   NotificationType,
@@ -138,6 +149,8 @@ type OneTextType = Exclude<
   | "maintenance_updated"
   | "rent_dues_changed"
   | "tenancy_papers"
+  | "building_notice"
+  | "building_alert"
 >;
 
 const TEXT_KEYS: Record<OneTextType, NotificationTextKey> = {
@@ -192,6 +205,18 @@ export function notificationTextKey(type: NotificationType, data: NotificationDa
     if (data.paper === "dmp_form") return data.changed ? "papersDmpChanged" : "papersDmpFilled";
     return data.changed ? "papersAgreementChanged" : "papersAgreementReady";
   }
+  // H6: one text per kind of notice; an alert when sent (with the sender's unit when a tenant) and when closed.
+  if (type === "building_notice") {
+    if (data.notice_kind === "water_off") return "noticeWaterOff";
+    if (data.notice_kind === "power_off") return "noticePowerOff";
+    if (data.notice_kind === "gas_off") return "noticeGasOff";
+    if (data.notice_kind === "rent_change") return "noticeRentChange";
+    return "noticeGeneral";
+  }
+  if (type === "building_alert") {
+    if (data.state === "closed") return data.close_kind === "false_alarm" ? "alertFalseAlarm" : "alertAllClear";
+    return data.unit_label ? "alertRaisedUnit" : "alertRaised";
+  }
   return TEXT_KEYS[type];
 }
 
@@ -200,9 +225,19 @@ export function notificationTextKey(type: NotificationType, data: NotificationDa
  * ads (with the reason, or the Renew button); properties: My properties or
  * one building's page (F10 caretakers); tenancy: the tenancy's page (H1);
  * receipt: a rent receipt's page (H2); maintenance: a maintenance request's
- * page (H3).
+ * page (H3); notice and alert: a building notice's or an emergency alert's
+ * page (H6).
  */
-export type NotificationTargetKind = "request" | "ad" | "myAds" | "properties" | "tenancy" | "receipt" | "maintenance";
+export type NotificationTargetKind =
+  | "request"
+  | "ad"
+  | "myAds"
+  | "properties"
+  | "tenancy"
+  | "receipt"
+  | "maintenance"
+  | "notice"
+  | "alert";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -239,6 +274,16 @@ export function notificationTarget(
     const anchor = n.type === "rent_dues_changed" ? "#bills" : "#rent";
     return { href: `/dashboard/tenancies/${n.data.tenancy_id}${anchor}`, kind: "tenancy" };
   }
+  // H6: the notice's or the alert's own page.
+  if (n.type === "building_notice" && n.data?.notice_id && UUID_RE.test(n.data.notice_id)) {
+    return { href: `/dashboard/notices/${n.data.notice_id}`, kind: "notice" };
+  }
+  if (n.type === "building_alert" && n.data?.alert_id && UUID_RE.test(n.data.alert_id)) {
+    return { href: `/dashboard/alerts/${n.data.alert_id}`, kind: "alert" };
+  }
+  if (n.type === "building_notice" || n.type === "building_alert") {
+    return { href: "/dashboard/notices", kind: "notice" };
+  }
   // H5: the papers on the tenancy's page.
   if (n.type === "tenancy_papers" && n.data?.tenancy_id && UUID_RE.test(n.data.tenancy_id)) {
     return { href: `/dashboard/tenancies/${n.data.tenancy_id}#papers`, kind: "tenancy" };
@@ -273,6 +318,7 @@ export function notificationValues(
     endReason?: string;
     category?: string;
     dueRule?: string;
+    alertKind?: string;
   },
 ): Record<string, string | number> {
   return {
@@ -300,6 +346,10 @@ export function notificationValues(
     count: typeof data.count === "number" ? data.count : 1,
     dueRule: labels.dueRule ?? "",
     dueBy: data.due_by ? formatDate(data.due_by, locale) : "",
+    // H6: a cut's end (day above holds its first day) and what an alert is about.
+    sameDay: data.starts_at && data.ends_at && dhakaDay(data.starts_at) !== dhakaDay(data.ends_at) ? "no" : "yes",
+    endDay: data.ends_at ? formatVisitDay(data.ends_at, locale) : "",
+    alertKind: labels.alertKind ?? "",
   };
 }
 
@@ -338,6 +388,7 @@ export function describeNotification(
           ? t(data.next_month ? "dueRuleNext" : "dueRuleSame", { day: data.due_day })
           : t("dueRuleDefault")
         : undefined,
+    alertKind: data.alert_kind ? tEnum(`alertKind.${data.alert_kind}`) : undefined,
   });
   return {
     title: t(`types.${key}.title`),

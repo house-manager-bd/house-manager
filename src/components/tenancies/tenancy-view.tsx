@@ -11,6 +11,7 @@ import { FormSuccessStatic } from "@/components/ui/success-note";
 import { OfferTerms } from "@/components/offers/offer-terms";
 import { PhoneLinks } from "@/components/requests/phone-links";
 import type { AdBillingHints, TenancyRentExtras } from "@/lib/data/rent";
+import { TenancyBoardCard } from "@/components/board/tenancy-board-card";
 import { MaintenanceSection } from "@/components/maintenance/maintenance-section";
 import { PapersCard } from "@/components/papers/papers-card";
 import { BillsCard } from "@/components/rent/bills-card";
@@ -25,8 +26,9 @@ import { RelistButton } from "./relist-button";
  * rules and the request's thread. The landlord side ends it here, and
  * re-lists the unit afterwards. Since H2 the rent ledger and the receipts
  * follow "Rent and terms", since H3 the maintenance requests, since H4 the
- * bills and dues (under the ledger), and since H5 the DMP form and the
- * rental agreement. Used by the tenancy page and by My home.
+ * bills and dues (under the ledger), since H5 the DMP form and the rental
+ * agreement, and since H6 the building's notice board and emergency alert
+ * (while active). Used by the tenancy page and by My home.
  */
 export function TenancyView({
   info,
@@ -204,6 +206,17 @@ export function TenancyView({
           ended={ended}
           tenantName={tenantName}
           landlordName={landlordName}
+        />
+      )}
+
+      {!ended && (
+        <TenancyBoardCard
+          tenancyId={info.id}
+          buildingId={info.building_id}
+          buildingName={info.building_name}
+          asTenant={asTenant}
+          otherName={asTenant ? landlordName : tenantName}
+          canPost={!asTenant && canRecord}
         />
       )}
 
