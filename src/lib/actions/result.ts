@@ -257,6 +257,9 @@ export function dbErrorKey(error: { code?: string; message?: string } | null): E
       return "dueDayInvalid";
     case "maintenance_changed":
       return "maintenanceChanged";
+    // H5 DMP form and agreement
+    case "birth_date_invalid":
+      return "birthDateInvalid";
     case "maintenance_note_required":
       return "maintenanceNoteRequired";
   }

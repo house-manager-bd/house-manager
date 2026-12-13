@@ -66,6 +66,9 @@ delete from public.notifications
 where user_id in (select id from auth.users where email like 'housemanagerbd+%@gmail.com' and email not like 'housemanagerbd+demo%');
 delete from public.notification_settings
 where user_id in (select id from auth.users where email like 'housemanagerbd+%@gmail.com' and email not like 'housemanagerbd+demo%');
+-- H5: the test accounts' own details for rental agreements (DMP forms and agreements go with their tenancy).
+delete from public.landlord_details
+where user_id in (select id from auth.users where email like 'housemanagerbd+%@gmail.com' and email not like 'housemanagerbd+demo%');
 delete from public.moderation_actions
 where listing_id is null
   and (user_id is null or user_id in (select id from auth.users where email like 'housemanagerbd+%@gmail.com' and email not like 'housemanagerbd+demo%'));
@@ -81,10 +84,12 @@ select (select count(*) from public.buildings) as buildings_left,
        (select count(*) from public.notifications) as notifications_left,
        (select count(*) from public.rent_payments) as receipts_left,
        (select count(*) from public.maintenance_requests) as maintenance_left,
-       (select count(*) from public.rent_charges) as bills_left;
+       (select count(*) from public.rent_charges) as bills_left,
+       (select count(*) from public.tenant_dmp_forms) + (select count(*) from public.tenancy_agreements)
+         + (select count(*) from public.landlord_details) as papers_left;
 ```
 
-Expected the first time (before any demo account exists): `0 | 0 | 0 | 0 | 0 | 0 | 0 | 0`. Later runs leave the demo accounts' rows, so the numbers are the demo data.
+Expected the first time (before any demo account exists): `0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0`. Later runs leave the demo accounts' rows, so the numbers are the demo data.
 
 Query B is safe to run again (after each test or E2E run). Its admin overview clean-up also removes "Recent decisions" rows whose ad was deleted.
 
@@ -93,6 +98,8 @@ H2 (rent ledger and receipts) added the first step and the `receipts_left` colum
 H3 (maintenance requests) added the second step and the `maintenance_left` column. A tenancy with maintenance requests cannot be deleted either, so the clean-up deletes the test tenancies' requests (and with them their updates) before the tenancies. The `maintenance_new` and `maintenance_updated` notifications go with the requests and notifications.
 
 H4 (bills and dues) added the `bills_left` column (bill and discount lines on every tenancy left). No new step is needed: H4's tables (`rent_charges`, `rent_changes`, `rent_due_days` and the sent reminders) go with their tenancy when the tenancy is deleted. The `rent_dues_changed` and `rent_due_reminder` notifications go with the requests and notifications. Query B needs the H4 migration to have run (the `bills_left` column reads `rent_charges`); before it, leave that last line out.
+
+H5 (DMP form and rental agreement) added the `landlord_details` step and the `papers_left` column (DMP forms, agreements and members' own agreement details left). DMP forms and agreements go with their tenancy when the tenancy is deleted; a member's own details (father's name, encrypted NID, address) belong to the account, so the clean-up deletes the test accounts' rows itself. The `tenancy_papers` notifications go with the requests and notifications. Query B needs the H5 migration to have run (the new step and column read its tables); before it, leave those lines out.
 
 Then by hand: **Storage**, bucket **tenant-docs**: delete every folder (tenant photos from tests), and since H3 bucket **maintenance-photos**: delete every folder whose name is a test account's user id (photos of test maintenance requests; leave a demo tenant's folder if the demo has one). The photo files of deleted ads stay in **listing-photos**; they are no longer linked anywhere, so they do no harm (you may delete the old folders by hand).
 

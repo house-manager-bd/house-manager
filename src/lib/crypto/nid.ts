@@ -40,26 +40,49 @@ function context(requestId: string, tenantId: string) {
   return Buffer.from(`nid:${requestId}:${tenantId}`, "utf8");
 }
 
-/** Encrypts a normalised NID number (digits only) for one request and tenant. */
-export function encryptNid(nid: string, requestId: string, tenantId: string): string {
+/** H5: a landlord's own NID (public.landlord_details) is bound to the member's id instead. */
+function ownContext(userId: string) {
+  return Buffer.from(`nid:landlord:${userId}`, "utf8");
+}
+
+function encryptWith(nid: string, aad: Buffer): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", nidKey(), iv);
-  cipher.setAAD(context(requestId, tenantId));
+  cipher.setAAD(aad);
   const body = Buffer.concat([cipher.update(nid, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return [VERSION, iv.toString("base64"), body.toString("base64"), tag.toString("base64")].join(":");
 }
 
-/** The NID number, or null when the value cannot be read (wrong key, row or format). */
-export function decryptNid(value: string, requestId: string, tenantId: string): string | null {
+function decryptWith(value: string, aad: Buffer): string | null {
   const [version, iv, body, tag] = value.split(":");
   if (version !== VERSION || !iv || !body || !tag) return null;
   try {
     const decipher = createDecipheriv("aes-256-gcm", nidKey(), Buffer.from(iv, "base64"));
-    decipher.setAAD(context(requestId, tenantId));
+    decipher.setAAD(aad);
     decipher.setAuthTag(Buffer.from(tag, "base64"));
     return Buffer.concat([decipher.update(Buffer.from(body, "base64")), decipher.final()]).toString("utf8");
   } catch {
     return null;
   }
+}
+
+/** Encrypts a normalised NID number (digits only) for one request and tenant. */
+export function encryptNid(nid: string, requestId: string, tenantId: string): string {
+  return encryptWith(nid, context(requestId, tenantId));
+}
+
+/** The NID number, or null when the value cannot be read (wrong key, row or format). */
+export function decryptNid(value: string, requestId: string, tenantId: string): string | null {
+  return decryptWith(value, context(requestId, tenantId));
+}
+
+/** H5: encrypts a member's own NID number for their rental agreements. */
+export function encryptOwnNid(nid: string, userId: string): string {
+  return encryptWith(nid, ownContext(userId));
+}
+
+/** H5: a member's own NID number, or null when it cannot be read. */
+export function decryptOwnNid(value: string, userId: string): string | null {
+  return decryptWith(value, ownContext(userId));
 }

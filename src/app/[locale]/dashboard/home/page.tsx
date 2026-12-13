@@ -6,6 +6,7 @@ import { getCurrentProfile, getCurrentUser } from "@/lib/auth";
 import { areaLabel, getLocationTree } from "@/lib/data/locations";
 import { getTenancyMaintenance } from "@/lib/data/maintenance";
 import { getRequestNewestUnread } from "@/lib/data/notifications";
+import { getTenancyPapers } from "@/lib/data/papers";
 import { getTenancyRentExtras, getTenancyRentPayments, type TenancyRentExtras } from "@/lib/data/rent";
 import { getMyTenancies, getTenancyInfo } from "@/lib/data/tenancies";
 import { formatDate, formatTaka } from "@/lib/format";
@@ -41,15 +42,16 @@ export default async function MyHomePage() {
   const active = tenancies.filter((r) => r.status === "active");
   const past = tenancies.filter((r) => r.status !== "active");
   const noExtras: TenancyRentExtras = { charges: [], allCharges: [], changes: [], dueRule: null };
-  const [only, payments, maintenance, extras] =
+  const [only, payments, maintenance, extras, papers] =
     active.length === 1
       ? await Promise.all([
           getTenancyInfo(active[0].id),
           getTenancyRentPayments(active[0].id),
           getTenancyMaintenance(active[0].id),
           getTenancyRentExtras(active[0].id),
+          getTenancyPapers(active[0].id),
         ])
-      : [null, [], [], noExtras];
+      : [null, [], [], noExtras, null];
   const newestUnread = only ? await getRequestNewestUnread(only.request_id) : null;
 
   return (
@@ -69,6 +71,7 @@ export default async function MyHomePage() {
             canRecord={false}
             extras={extras}
             maintenance={maintenance}
+            papers={papers}
             userId={user.id}
             canRaise={only.status === "active" && !profile?.is_banned}
             area={areaLabel(tree, only.area_id, locale)}
