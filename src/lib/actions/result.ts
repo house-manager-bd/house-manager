@@ -262,6 +262,26 @@ export function dbErrorKey(error: { code?: string; message?: string } | null): E
       return "birthDateInvalid";
     case "maintenance_note_required":
       return "maintenanceNoteRequired";
+    // H6 notice board and emergency alerts
+    case "notice_text_required":
+      return "required";
+    case "notice_time_invalid":
+      return "noticeTimeInvalid";
+    case "notice_no_tenants":
+      return "noticeNoTenants";
+    case "notice_limit":
+      return "noticeLimit";
+    case "notice_too_short":
+      return "noticeTooShort";
+    case "notice_changed":
+      return "noticeChanged";
+    case "alert_kind_required":
+    case "choice_required":
+      return "choiceRequired";
+    case "alert_limit":
+      return "alertLimit";
+    case "alert_closed":
+      return "alertClosed";
   }
   switch (error?.code) {
     case "23505":

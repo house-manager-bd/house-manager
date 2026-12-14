@@ -1,11 +1,14 @@
 import { redirect } from "@/i18n/navigation";
 import { getTranslations } from "next-intl/server";
 import { getCurrentProfile, getCurrentUser, isAdminProfile } from "@/lib/auth";
+import { getBoardCounts, getOpenAlerts } from "@/lib/data/board";
 import { getManagedMaintenanceCounts } from "@/lib/data/maintenance";
 import { getUnreadMessageCount } from "@/lib/data/messages";
 import { getMyOfferCount, getNewRequestCount } from "@/lib/data/requests";
 import { getMyTenancyCount } from "@/lib/data/tenancies";
 import { DashboardNav } from "@/components/dashboard/dashboard-nav";
+import { AlertBanner } from "@/components/board/alert-banner";
+import { AlertWatch } from "@/components/board/alert-watch";
 
 export default async function DashboardLayout({
   children,
@@ -36,13 +39,21 @@ export default async function DashboardLayout({
   // H1: "My home" shows while the member rents a place through the site;
   // since H2 also after it ended, for the ended tenancy and its receipts.
   // H3: landlords see how many maintenance requests nobody has answered yet.
-  const [newRequests, offers, unreadMessages, homes, maintenance] = await Promise.all([
+  // H6: Notices shows unread notices and open alerts; open alerts also show
+  // as a red banner over every dashboard page.
+  const [newRequests, offers, unreadMessages, homes, maintenance, board, openAlerts] = await Promise.all([
     profile.default_mode === "host" ? getNewRequestCount() : Promise.resolve(0),
     profile.default_mode === "seek" ? getMyOfferCount(user.id) : Promise.resolve(0),
     getUnreadMessageCount(),
     getMyTenancyCount(user.id),
     profile.default_mode === "host" ? getManagedMaintenanceCounts() : Promise.resolve(null),
+    getBoardCounts(),
+    getOpenAlerts(),
   ]);
+  const openIds = openAlerts
+    .map((a) => `${a.id}:${a.my_safe_at ? 1 : 0}`)
+    .sort()
+    .join(",");
 
   return (
     // grid-cols-1 is minmax(0, 1fr): without it the single phone column grew
@@ -53,12 +64,22 @@ export default async function DashboardLayout({
         <DashboardNav
           mode={profile.default_mode}
           isAdmin={isAdminProfile(profile)}
-          badges={{ requestsInbox: newRequests, myRequests: offers, maintenance: maintenance?.new_count ?? 0 }}
+          badges={{
+            requestsInbox: newRequests,
+            myRequests: offers,
+            maintenance: maintenance?.new_count ?? 0,
+            notices: board.unread_notices + board.open_alerts,
+          }}
           unreadMessages={unreadMessages}
           showMyHome={homes > 0}
+          alertOpen={board.open_alerts > 0}
         />
       </aside>
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0">
+        <AlertBanner alerts={openAlerts} />
+        <AlertWatch userId={user.id} openIds={openIds} />
+        {children}
+      </div>
     </div>
   );
 }

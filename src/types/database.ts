@@ -673,6 +673,162 @@ export type RentPaymentTableRow = RentPaymentRow &
   };
 
 /** H4: one row of public.managed_rent_buildings(): a building the member manages and its units. */
+/** H6: what a notice is about. */
+export type NoticeKind = "general" | "water_off" | "power_off" | "gas_off" | "rent_change";
+/** H6: who a notice reached: the whole building, chosen units, or one tenancy (rent change). */
+export type NoticeAudience = "building" | "units" | "tenancy";
+/** H6: what an emergency alert is about. */
+export type AlertKind =
+  | "fire"
+  | "gas_leak"
+  | "electrical"
+  | "flooding"
+  | "break_in"
+  | "medical"
+  | "lift_stuck"
+  | "other";
+/** H6: how an alert was closed. */
+export type AlertCloseKind = "all_clear" | "false_alarm";
+/** H6: an alert's state; timed_out: nobody closed it within 24 hours. */
+export type AlertState = "open" | AlertCloseKind | "timed_out";
+export type BoardSide = "landlord" | "tenant";
+
+/** H6: one row of public.my_board_buildings(). */
+export type BoardBuildingRow = {
+  building_id: string;
+  building_name: string;
+  area_id: number;
+  my_side: BoardSide;
+  /** The units the caller rents there (tenants only). */
+  unit_labels: string[] | null;
+  tenants_count: number;
+  open_alerts: number;
+  unread_notices: number;
+  can_post: boolean;
+};
+
+/** H6: one row of public.building_notice_list(). The counts and units are for the landlord side only. */
+export type NoticeListRow = {
+  id: string;
+  kind: NoticeKind;
+  title: string | null;
+  body: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  audience: NoticeAudience;
+  unit_labels: string[] | null;
+  tenancy_id: string | null;
+  rent_unit_label: string | null;
+  from_month: string | null;
+  new_rent: number | null;
+  old_rent: number | null;
+  posted_by_name: string | null;
+  created_at: string;
+  removed_at: string | null;
+  my_read_at: string | null;
+  recipients_total: number | null;
+  recipients_read: number | null;
+};
+
+/** H6: public.notice_info(): one notice for its page. */
+export type NoticeInfoRow = Omit<NoticeListRow, "my_read_at"> & {
+  building_id: string;
+  building_name: string;
+  area_id: number;
+  rent_tenant_name: string | null;
+  notice_days_agreed: number | null;
+  removed_by_name: string | null;
+  my_side: BoardSide;
+  my_read_at: string | null;
+  my_tenancy_id: string | null;
+  can_remove: boolean;
+};
+
+/** H6: one row of public.notice_readers(). */
+export type NoticeReaderRow = {
+  user_id: string;
+  full_name: string;
+  avatar_url: string | null;
+  unit_label: string;
+  tenancy_status: TenancyStatus;
+  read_at: string | null;
+};
+
+/** H6: one row of public.notice_form_tenancies(). */
+export type NoticeFormTenancyRow = {
+  tenancy_id: string;
+  unit_id: string;
+  unit_label: string;
+  floor_no: number | null;
+  tenant_name: string;
+  rent_now: number;
+  start_month: string;
+  last_paid_month: string | null;
+  rent_notice_days: number | null;
+};
+
+/** H6: public.alert_info(): one emergency alert for its page. */
+export type AlertInfoRow = {
+  id: string;
+  building_id: string;
+  building_name: string;
+  area_id: number;
+  kind: AlertKind;
+  place: string | null;
+  note: string | null;
+  raised_by_name: string | null;
+  raised_unit_label: string | null;
+  raised_by_me: boolean;
+  created_at: string;
+  state: AlertState;
+  closed_at: string | null;
+  closed_by_name: string | null;
+  close_note: string | null;
+  my_side: BoardSide;
+  is_member: boolean;
+  my_safe_at: string | null;
+  members_total: number;
+  members_safe: number;
+  can_close: boolean;
+};
+
+/** H6: one row of public.alert_members(). phone: tenants' numbers, for the landlord side only. */
+export type AlertMemberRow = {
+  user_id: string;
+  full_name: string;
+  avatar_url: string | null;
+  side: BoardSide;
+  unit_label: string | null;
+  safe_at: string | null;
+  phone: string | null;
+  is_me: boolean;
+};
+
+/** H6: one row of public.building_alert_list(). */
+export type AlertListRow = {
+  id: string;
+  kind: AlertKind;
+  state: AlertState;
+  created_at: string;
+  raised_by_name: string | null;
+  raised_unit_label: string | null;
+  members_total: number;
+  members_safe: number;
+};
+
+/** H6: one row of public.my_open_alerts() (the red banner). */
+export type OpenAlertRow = {
+  id: string;
+  building_id: string;
+  building_name: string;
+  kind: AlertKind;
+  raised_by_name: string | null;
+  raised_unit_label: string | null;
+  raised_by_me: boolean;
+  created_at: string;
+  my_safe_at: string | null;
+};
+
 export type ManagedRentBuildingRow = {
   building_id: string;
   building_name: string;
@@ -1012,7 +1168,10 @@ export type NotificationType =
   | "rent_dues_changed"
   | "rent_due_reminder"
   // H5
-  | "tenancy_papers";
+  | "tenancy_papers"
+  // H6
+  | "building_notice"
+  | "building_alert";
 
 /** What the triggers copy into a notification at that moment (F9). Each type uses some of it. */
 export type NotificationData = {
@@ -1062,6 +1221,18 @@ export type NotificationData = {
   due_by?: string;
   /** H5 tenancy_papers: which paper (changed above is false the first time). */
   paper?: "dmp_form" | "agreement";
+  /**
+   * H6 building_notice: the notice and its kind (title holds the building's name,
+   * building_id the building; starts_at and ends_at a cut's times; a rent change has
+   * unit_label, rent, month and tenancy_id).
+   */
+  notice_id?: string;
+  notice_kind?: NoticeKind;
+  /** H6 building_alert: the alert, its kind, raised or closed (unit_label: the sender's unit). */
+  alert_id?: string;
+  alert_kind?: AlertKind;
+  state?: "raised" | "closed";
+  close_kind?: AlertCloseKind;
 };
 
 export type NotificationRow = {
@@ -1423,6 +1594,45 @@ export type Database = {
         Args: { p_father_name: string; p_address: string; p_nid_encrypted: string | null; p_nid_last4: string | null };
         Returns: undefined;
       };
+      /** H6 notice board and emergency alerts. post_* return the notice's id. */
+      post_building_notice: {
+        Args: {
+          p_building_id: string;
+          p_kind: Exclude<NoticeKind, "rent_change">;
+          p_title: string | null;
+          p_body: string | null;
+          p_starts_at: string | null;
+          p_ends_at: string | null;
+          p_unit_ids: string[] | null;
+        };
+        Returns: string;
+      };
+      post_rent_notice: {
+        Args: { p_tenancy_id: string; p_from_month: string; p_monthly_rent: number; p_note: string | null };
+        Returns: string;
+      };
+      remove_building_notice: { Args: { p_notice_id: string }; Returns: undefined };
+      my_board_buildings: { Args: Record<string, never>; Returns: BoardBuildingRow[] };
+      my_board_counts: { Args: Record<string, never>; Returns: { unread_notices: number; open_alerts: number }[] };
+      building_notice_list: { Args: { p_building_id: string }; Returns: NoticeListRow[] };
+      notice_info: { Args: { p_notice_id: string }; Returns: NoticeInfoRow[] };
+      notice_readers: { Args: { p_notice_id: string }; Returns: NoticeReaderRow[] };
+      notice_form_tenancies: { Args: { p_building_id: string }; Returns: NoticeFormTenancyRow[] };
+      mark_notice_read: { Args: { p_notice_id: string }; Returns: number };
+      raise_building_alert: {
+        Args: { p_building_id: string; p_kind: AlertKind; p_place: string | null; p_note: string | null };
+        Returns: { alert_id: string; created: boolean }[];
+      };
+      close_building_alert: {
+        Args: { p_alert_id: string; p_close_kind: AlertCloseKind; p_note: string | null };
+        Returns: undefined;
+      };
+      set_alert_safe: { Args: { p_alert_id: string; p_safe: boolean }; Returns: undefined };
+      alert_info: { Args: { p_alert_id: string }; Returns: AlertInfoRow[] };
+      alert_members: { Args: { p_alert_id: string }; Returns: AlertMemberRow[] };
+      building_alert_list: { Args: { p_building_id: string }; Returns: AlertListRow[] };
+      my_open_alerts: { Args: Record<string, never>; Returns: OpenAlertRow[] };
+      mark_alert_notifications_read: { Args: { p_alert_id: string }; Returns: number };
       tenancy_papers: { Args: { p_tenancy_id: string }; Returns: TenancyPapersRow[] };
       mark_papers_notifications_read: { Args: { p_tenancy_id: string }; Returns: number };
       /** H4 bills and dues. add_rent_charges returns how many lines were added. */

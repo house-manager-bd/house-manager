@@ -16,7 +16,10 @@ import {
   Handshake,
   HandCoins,
   Inbox,
+  Megaphone,
   ReceiptText,
+  ShieldCheck,
+  Siren,
   Star,
   TimerOff,
   Undo2,
@@ -69,6 +72,8 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: Tone }> = {
   rent_dues_changed: { icon: Zap, tone: "plain" },
   rent_due_reminder: { icon: HandCoins, tone: "offer" },
   tenancy_papers: { icon: FileSignature, tone: "good" },
+  building_notice: { icon: Megaphone, tone: "plain" },
+  building_alert: { icon: Siren, tone: "bad" },
 };
 
 const TONE: Record<Tone, string> = {
@@ -96,8 +101,13 @@ export function NotificationItem({
 }) {
   const unread = !n.read_at;
   // H3: an urgent report and a declined one stand out.
+  // H6: a closed alert is good news; a rent change notice looks like H4's rent news.
   const look =
-    n.type === "maintenance_new" && n.data?.priority === "urgent"
+    n.type === "building_alert" && n.data?.state === "closed"
+      ? { icon: ShieldCheck, tone: "good" as Tone }
+      : n.type === "building_notice" && n.data?.notice_kind === "rent_change"
+        ? { icon: HandCoins, tone: "offer" as Tone }
+        : n.type === "maintenance_new" && n.data?.priority === "urgent"
       ? { icon: Wrench, tone: "bad" as Tone }
       : n.type === "maintenance_updated" && n.data?.status === "declined"
         ? { icon: Wrench, tone: "bad" as Tone }

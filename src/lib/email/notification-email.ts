@@ -67,7 +67,15 @@ export function renderNotificationEmail(row: NotificationEmailRow, siteUrl: stri
               ? tEmail("buttonReceipt")
               : target.kind === "maintenance"
                 ? tEmail("buttonMaintenance")
-                : tEmail("buttonMyAds");
+                : target.kind === "notice"
+                  ? tEmail("buttonNotice")
+                  : target.kind === "alert"
+                    ? tEmail("buttonAlert")
+                    : tEmail("buttonMyAds");
+  // H6: emergency alerts are emailed even to members who turned emails off; say so.
+  const footerSettings = row.type === "building_alert" ? tEmail("footerAlert") : tEmail("footerSettings");
+  // A raised alert's button is red (danger), like the alert's page.
+  const buttonColor = row.type === "building_alert" && row.data?.state !== "closed" ? "#DC2626" : "#0F766E";
 
   const plain = [
     greeting,
@@ -80,7 +88,7 @@ export function renderNotificationEmail(row: NotificationEmailRow, siteUrl: stri
     "",
     tEmail("safety"),
     tEmail("footer"),
-    tEmail("footerSettings"),
+    footerSettings,
     settingsUrl,
     "",
   ].join("\n");
@@ -101,11 +109,11 @@ export function renderNotificationEmail(row: NotificationEmailRow, siteUrl: stri
 <h1 style="margin:0 0 8px;font-size:20px;line-height:1.4;font-weight:700;">${escapeHtml(title)}</h1>
 <p style="margin:0 0 16px;font-size:15px;line-height:1.6;">${escapeHtml(body)}</p>
 ${adTitle ? `<p style="margin:0 0 20px;padding:10px 12px;background:#f8fafc;border-left:3px solid #F59E0B;font-size:15px;line-height:1.5;font-weight:600;">${escapeHtml(adTitle)}</p>` : ""}
-<a href="${escapeHtml(url)}" style="display:inline-block;background:#0F766E;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:8px;">${escapeHtml(button)}</a>
+<a href="${escapeHtml(url)}" style="display:inline-block;background:${buttonColor};color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:8px;">${escapeHtml(button)}</a>
 <p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#64748b;">${escapeHtml(tEmail("linkHint"))}<br><a href="${escapeHtml(url)}" style="color:#0F766E;word-break:break-all;">${escapeHtml(url)}</a></p>
 </div>
 <p style="margin:16px 4px 0;font-size:12px;line-height:1.6;color:#64748b;">${escapeHtml(tEmail("safety"))}</p>
-<p style="margin:8px 4px 0;font-size:12px;line-height:1.6;color:#64748b;">${escapeHtml(tEmail("footer"))} ${escapeHtml(tEmail("footerSettings"))}<br><a href="${escapeHtml(settingsUrl)}" style="color:#0F766E;word-break:break-all;">${escapeHtml(settingsUrl)}</a></p>
+<p style="margin:8px 4px 0;font-size:12px;line-height:1.6;color:#64748b;">${escapeHtml(tEmail("footer"))} ${escapeHtml(footerSettings)}<br><a href="${escapeHtml(settingsUrl)}" style="color:#0F766E;word-break:break-all;">${escapeHtml(settingsUrl)}</a></p>
 </div>
 </body>
 </html>`;

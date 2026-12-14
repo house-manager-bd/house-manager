@@ -41,7 +41,8 @@ type Item = {
     | "tenants"
     | "collection"
     | "maintenance"
-    | "myHome";
+    | "myHome"
+    | "notices";
   icon: LucideIcon;
   /** Null until the feature that owns the page is built. */
   href: string | null;
@@ -68,6 +69,8 @@ const MENUS: Record<AppMode, Item[]> = {
     { key: "collection", icon: Wallet, href: "/dashboard/collection" },
     // H3: problems the tenants have reported.
     { key: "maintenance", icon: Wrench, href: "/dashboard/maintenance" },
+    // H6: notices to the tenants and emergency alerts.
+    { key: "notices", icon: Megaphone, href: "/dashboard/notices" },
     { key: "messages", icon: MessagesSquare, href: "/dashboard/messages" },
     { key: "profile", icon: UserRound, href: "/dashboard/profile" },
   ],
@@ -77,10 +80,13 @@ const MENUS: Record<AppMode, Item[]> = {
 // landlord may live as a tenant elsewhere). After the overview for seekers,
 // before the profile for landlords.
 const MY_HOME_ITEM: Item = { key: "myHome", icon: House, href: "/dashboard/home" };
+// H6: for seekers, right after My home (their building's notices and alerts).
+const NOTICES_ITEM: Item = { key: "notices", icon: Megaphone, href: "/dashboard/notices" };
 
-function menuFor(mode: AppMode, showMyHome: boolean, isAdmin: boolean): Item[] {
+function menuFor(mode: AppMode, showMyHome: boolean, isAdmin: boolean, alertOpen: boolean): Item[] {
   const items = [...MENUS[mode]];
   if (showMyHome) items.splice(mode === "seek" ? 1 : items.length - 1, 0, MY_HOME_ITEM);
+  if (mode === "seek" && (showMyHome || alertOpen)) items.splice(showMyHome ? 2 : 1, 0, NOTICES_ITEM);
   return isAdmin ? [...items, ADMIN_ITEM] : items;
 }
 
@@ -95,6 +101,8 @@ const THREAD = /^\/dashboard\/requests\/[^/]+$/;
 const TENANCY = /^\/dashboard\/tenancies\/[^/]+$/;
 /** A maintenance request's page (/dashboard/maintenance/id, H3): My home for seekers, Maintenance for landlords. */
 const MAINTENANCE = /^\/dashboard\/maintenance\/[^/]+$/;
+/** An emergency alert's pages (/dashboard/alerts/..., H6) belong to Notices. */
+const ALERTS = /^\/dashboard\/alerts(\/|$)/;
 
 function isActive(key: Item["key"], href: string | null, pathname: string, mode: AppMode) {
   if (href === null) return false;
@@ -102,6 +110,7 @@ function isActive(key: Item["key"], href: string | null, pathname: string, mode:
   if (THREAD.test(pathname)) return key === (mode === "host" ? "requestsInbox" : "myRequests");
   if (TENANCY.test(pathname)) return key === (mode === "host" ? "tenants" : "myHome");
   if (MAINTENANCE.test(pathname)) return key === (mode === "host" ? "maintenance" : "myHome");
+  if (ALERTS.test(pathname)) return key === "notices";
   return pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/"));
 }
 
@@ -111,6 +120,7 @@ export function DashboardNav({
   badges = {},
   unreadMessages = 0,
   showMyHome = false,
+  alertOpen = false,
 }: {
   mode: AppMode;
   isAdmin?: boolean;
@@ -123,6 +133,8 @@ export function DashboardNav({
   badges?: Partial<Record<Item["key"], number>>;
   /** Unread messages when the page was rendered; kept live in the browser (F7). */
   unreadMessages?: number;
+  /** H6: an emergency alert the member was told about is open (Notices shows, its number in red). */
+  alertOpen?: boolean;
 }) {
   const t = useTranslations("Dashboard");
   const tCommon = useTranslations("Common");
@@ -152,7 +164,7 @@ export function DashboardNav({
         ref={listRef}
         className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
       >
-        {menuFor(mode, showMyHome, isAdmin).map(({ key, icon: Icon, href }) => {
+        {menuFor(mode, showMyHome, isAdmin, alertOpen).map(({ key, icon: Icon, href }) => {
           const active = isActive(key, href, pathname, mode);
           const badge = key === "messages" ? unread : (badges[key] ?? 0);
           const content = (
@@ -163,7 +175,11 @@ export function DashboardNav({
                 <span
                   className={cn(
                     "ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                    active ? "bg-primary-foreground text-primary" : "bg-accent text-accent-foreground",
+                    active
+                      ? "bg-primary-foreground text-primary"
+                      : key === "notices" && alertOpen
+                        ? "bg-destructive text-white"
+                        : "bg-accent text-accent-foreground",
                   )}
                   aria-label={
                     key === "messages"

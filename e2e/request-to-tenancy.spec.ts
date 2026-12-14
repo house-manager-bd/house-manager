@@ -13,7 +13,9 @@ import { accounts, dhakaDate, hasPasswords, logIn, runId, startsWith, T, testPho
 // work on it with a note; since H4 the landlord adds an electricity bill to
 // the paid month and records it, and the receipt shows the month's lines;
 // since H5 the member fills in the DMP tenant form and the landlord prepares
-// the rental agreement, and each side opens the other's paper.
+// the rental agreement, and each side opens the other's paper; since H6 the
+// landlord posts a water notice that the member reads, and the member sends
+// a fire alert that the landlord answers and closes as all clear.
 //
 // It writes real data. Run it on a laptop against `npm run dev` or against
 // a preview, then delete the data with Query B of docs/testing/demo-setup.md.
@@ -341,6 +343,66 @@ test("a new ad becomes a confirmed tenancy", async ({ browser }) => {
     await seeker.waitForURL(/\/agreement$/);
     await expect(seeker.getByTestId("agreement-term")).toContainText("12");
     await expect(seeker.getByTestId("paper-edit")).toHaveCount(0);
+  });
+
+  // H6: the landlord posts a water notice to the building's tenants from
+  // Notices; the member reads it and the landlord sees it read. The member
+  // then sends a fire alert; the landlord sees the red banner, marks himself
+  // safe and closes it as all clear, and the member sees it closed.
+  await test.step("the landlord posts a notice, the member sends an emergency alert", async () => {
+    await landlord.goto("/en/dashboard/notices");
+    const board = landlord.getByTestId("board-building").filter({ hasText: `E2E ${id} House` });
+    await board.getByTestId("board-post").click();
+    await landlord.waitForURL(/\/dashboard\/notices\/new\?building=/);
+    await landlord.getByTestId("notice-kind-water_off").check();
+    await landlord.getByTestId("notice-note").fill("The water tank is cleaned.");
+    await expect(landlord.getByTestId("notice-reach")).toContainText("1 tenant");
+    await landlord.getByTestId("notice-submit").click();
+    await landlord.waitForURL(/\/dashboard\/notices\/[0-9a-f-]{36}\?done=posted/);
+    await expect(landlord.getByText(T.Board.donePosted)).toBeVisible();
+    const noticeUrl = landlord.url().replace(/\?.*$/, "");
+
+    await seeker.goto("/en/dashboard/notices");
+    const home = seeker.getByTestId("board-building").filter({ hasText: `E2E ${id} House` });
+    const row = home.getByTestId("notice-row").first();
+    await expect(row).toContainText(T.Board.cutHeading.water_off);
+    await expect(row).toContainText(T.Board.unread);
+    await row.click();
+    await seeker.waitForURL(/\/dashboard\/notices\/[0-9a-f-]{36}$/);
+    await expect(seeker.getByTestId("notice-text")).toHaveText("The water tank is cleaned.");
+    // Opening it marks it read in the background; the landlord sees it after a reload.
+    await expect(async () => {
+      await landlord.goto(noticeUrl);
+      await expect(landlord.getByTestId("notice-read-summary")).toHaveText("Read by 1 of 1", { timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+
+    await seeker.goto("/en/dashboard/notices");
+    await home.getByTestId("board-alert").click();
+    await seeker.waitForURL(/\/dashboard\/alerts\/new\?building=/);
+    await seeker.getByTestId("alert-kind-fire").check();
+    await seeker.getByTestId("alert-place").fill("Kitchen of 2A");
+    seeker.once("dialog", (d) => d.accept());
+    await seeker.getByTestId("alert-send").click();
+    await seeker.waitForURL(/\/dashboard\/alerts\/[0-9a-f-]{36}\?done=sent/);
+    await expect(seeker.getByTestId("alert-card")).toHaveAttribute("data-state", "open");
+    const alertUrl = seeker.url().replace(/\?.*$/, "");
+
+    await landlord.goto("/en/dashboard");
+    const banner = landlord.getByTestId("alert-banner-item").filter({ hasText: `E2E ${id} House` });
+    await expect(banner).toContainText(T.Enums.alertKind.fire);
+    await banner.click();
+    await landlord.waitForURL(/\/dashboard\/alerts\/[0-9a-f-]{36}$/);
+    await expect(landlord.getByTestId("alert-place-text")).toHaveText("Kitchen of 2A");
+    await landlord.getByTestId("alert-safe-button").click();
+    await expect(landlord.getByTestId("alert-safe-done")).toBeVisible();
+    await landlord.getByTestId("alert-close-all_clear").check();
+    await landlord.getByTestId("alert-close-submit").click();
+    await landlord.waitForURL(/\?done=closed/);
+    await expect(landlord.getByTestId("alert-card")).toHaveAttribute("data-state", "all_clear");
+
+    await seeker.goto(alertUrl);
+    await expect(seeker.getByTestId("alert-state")).toHaveText(T.Enums.alertState.all_clear);
+    await expect(seeker.getByTestId("alert-banner")).toHaveCount(0);
   });
 
   await landlord.context().close();
