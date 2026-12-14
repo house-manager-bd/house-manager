@@ -66,7 +66,14 @@ export default async function NoticePage({ params, searchParams }: PageProps<"/[
 
   return (
     <div className="flex flex-col gap-6" data-testid="notice-page">
-      {needsMark && <MarkBoardRead kind="notice" id={notice.id} newest={needsMark} />}
+      {needsMark && (
+        <MarkBoardRead
+          kind="notice"
+          id={notice.id}
+          newest={needsMark}
+          refresh={!asLandlord && !notice.my_read_at}
+        />
+      )}
 
       <Link href="/dashboard/notices" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden />
