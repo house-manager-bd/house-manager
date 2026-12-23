@@ -808,6 +808,7 @@ House Manage (Part 2, section 1.11):
 | 2026-12-13 | H6: limits of 20 notices per building a day and 3 alerts per member per building a day; an alert counts as closed 24 hours after it was sent | Stops a mistake or misuse from flooding a building; no stale banners | No limits; a scheduled job to close alerts |
 | 2026-12-13 | H6: alerts show 999 first and the tenants' numbers to the landlord side; tenants do not see each other's numbers | 999 reaches police, fire service and ambulance; the landlord side already has the tenants' numbers | Showing everyone's number to everyone |
 | 2026-12-23 | Admins are told in the app and by email when an ad enters the review queue: one notification per admin and ad while it is unread, marked read for all admins once one decides | Found while preparing the defense: a waiting ad told nobody, so a new member could wait until an admin happened to look (Sifat's decision) | A daily summary email; leaving it to the dashboard's count |
+| 2026-12-24 | The check for a mobile number in an ad's text keeps the spaces and allows them inside the number, instead of removing them first | "... in Mirpur 12" followed by a number became one long number and was missed; found in the admin review alerts test | Checking only the description |
 
 ## 11. Open questions
 - Submission deadlines and the marking scheme for CSE 400.
