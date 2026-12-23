@@ -71,7 +71,9 @@ export function renderNotificationEmail(row: NotificationEmailRow, siteUrl: stri
                   ? tEmail("buttonNotice")
                   : target.kind === "alert"
                     ? tEmail("buttonAlert")
-                    : tEmail("buttonMyAds");
+                    : target.kind === "review"
+                      ? tEmail("buttonReview")
+                      : tEmail("buttonMyAds");
   // H6: emergency alerts are emailed even to members who turned emails off; say so.
   const footerSettings = row.type === "building_alert" ? tEmail("footerAlert") : tEmail("footerSettings");
   // A raised alert's button is red (danger), like the alert's page.

@@ -8,6 +8,7 @@ import {
   CalendarX,
   CircleCheck,
   CircleX,
+  ClipboardCheck,
   DoorOpen,
   Eye,
   EyeOff,
@@ -74,6 +75,7 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: Tone }> = {
   tenancy_papers: { icon: FileSignature, tone: "good" },
   building_notice: { icon: Megaphone, tone: "plain" },
   building_alert: { icon: Siren, tone: "bad" },
+  ad_needs_review: { icon: ClipboardCheck, tone: "offer" },
 };
 
 const TONE: Record<Tone, string> = {

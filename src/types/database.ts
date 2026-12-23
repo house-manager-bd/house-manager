@@ -1171,7 +1171,9 @@ export type NotificationType =
   | "tenancy_papers"
   // H6
   | "building_notice"
-  | "building_alert";
+  | "building_alert"
+  // Admin review alerts
+  | "ad_needs_review";
 
 /** What the triggers copy into a notification at that moment (F9). Each type uses some of it. */
 export type NotificationData = {

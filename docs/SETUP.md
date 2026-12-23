@@ -285,7 +285,7 @@ By default, the confirmation link only works in the same browser that signed up.
 ### 8.5 Make yourself an admin (F5)
 SQL Editor: `update public.profiles set is_admin = true where id = (select id from auth.users where email = 'your@email.com');`
 Repeat for each team member after they sign up. Nobody can do this from the app.
-Admins see **Admin** in the avatar menu and the dashboard menu, which opens `/admin` (review queue, reports, members). Make at least two admins: nobody can approve their own ad. To remove an admin, run the same query with `false`.
+Admins see **Admin** in the avatar menu and the dashboard menu, which opens `/admin` (review queue, reports, members). Make at least two admins: nobody can approve their own ad. Every admin gets a notification and an email when an ad waits for review; an admin who does not want the emails turns them off on the Notifications page. To remove an admin, run the same query with `false`.
 
 ### 8.6 Live messages (F7)
 Message threads update live through Supabase Realtime. Nothing needs switching on by hand: the F7 migration adds the `messages` table to the `supabase_realtime` publication, which every Supabase project has. To check, open **Database**, **Publications**, `supabase_realtime`: `messages` is listed (do this on the demo project too).

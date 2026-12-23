@@ -68,6 +68,7 @@ const KNOWN_TYPES: Record<NotificationType, true> = {
   tenancy_papers: true,
   building_notice: true,
   building_alert: true,
+  ad_needs_review: true,
 };
 
 /**
@@ -136,7 +137,8 @@ export type NotificationTextKey =
   | "alertRaised"
   | "alertRaisedUnit"
   | "alertAllClear"
-  | "alertFalseAlarm";
+  | "alertFalseAlarm"
+  | "adNeedsReview";
 
 type OneTextType = Exclude<
   NotificationType,
@@ -177,6 +179,7 @@ const TEXT_KEYS: Record<OneTextType, NotificationTextKey> = {
   rent_received: "rentReceived",
   rent_receipt_voided: "rentReceiptVoided",
   rent_due_reminder: "rentDueReminder",
+  ad_needs_review: "adNeedsReview",
 };
 
 export function notificationTextKey(type: NotificationType, data: NotificationData): NotificationTextKey {
@@ -226,7 +229,7 @@ export function notificationTextKey(type: NotificationType, data: NotificationDa
  * one building's page (F10 caretakers); tenancy: the tenancy's page (H1);
  * receipt: a rent receipt's page (H2); maintenance: a maintenance request's
  * page (H3); notice and alert: a building notice's or an emergency alert's
- * page (H6).
+ * page (H6); review: the admins' review queue.
  */
 export type NotificationTargetKind =
   | "request"
@@ -237,7 +240,8 @@ export type NotificationTargetKind =
   | "receipt"
   | "maintenance"
   | "notice"
-  | "alert";
+  | "alert"
+  | "review";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -292,6 +296,8 @@ export function notificationTarget(
   if ((n.type === "ad_approved" || n.type === "ad_restored") && n.listing_id) {
     return { href: `/ads/${n.listing_id}`, kind: "ad" };
   }
+  // For admins only: the queue itself, where the ad waits.
+  if (n.type === "ad_needs_review") return { href: "/admin/queue", kind: "review" };
   if (n.type.startsWith("caretaker_")) {
     const building = n.data?.building_id;
     // The invited member and a removed caretaker cannot open the building's page.
