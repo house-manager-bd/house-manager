@@ -56,6 +56,8 @@ async function saveListing(listingId: string, values: ListingEditable, contact?:
     if (error) return listingError(error);
     revalidatePath("/[locale]/dashboard", "layout");
     revalidatePath(`/[locale]/ads/${listingId}`, "page");
+    // A change that needs a check tells the admins.
+    if (data === "pending_review") sendNotificationEmailsLater();
     return { ok: true, data: { status: data } };
   }
 
@@ -151,6 +153,8 @@ export async function submitListing(
   const { data, error } = await supabase.rpc("submit_listing", { p_listing_id: listingId });
   if (error) return listingError(error);
   revalidatePath("/[locale]/dashboard", "layout");
+  // An ad that waits for review tells the admins.
+  if (data === "pending_review") sendNotificationEmailsLater();
   return { ok: true, data: { status: data === "active" ? "active" : "pending_review" } };
 }
 

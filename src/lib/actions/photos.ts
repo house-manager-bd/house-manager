@@ -1,5 +1,6 @@
 "use server";
 
+import { sendNotificationEmailsLater } from "@/lib/email/deliver";
 import { createClient } from "@/lib/supabase/server";
 import { LISTING_PHOTOS_BUCKET } from "@/lib/photos";
 import { addPhotoSchema, photoIdSchema, reorderPhotosSchema, type AddPhotoInput } from "@/lib/validation/photo";
@@ -34,6 +35,9 @@ export async function addListingPhoto(input: AddPhotoInput): Promise<ActionResul
     await supabase.storage.from(LISTING_PHOTOS_BUCKET).remove([v.path]);
     return { ok: false, error: dbErrorKey(error) };
   }
+  // A photo that is also on another ad sends a live ad to review (F10); the admins hear about it.
+  const { data: listing } = await supabase.from("listings").select("status").eq("id", v.listingId).maybeSingle();
+  if (listing?.status === "pending_review") sendNotificationEmailsLater();
   return { ok: true, data: { id: data } };
 }
 

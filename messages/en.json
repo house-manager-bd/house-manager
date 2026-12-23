@@ -1746,6 +1746,10 @@
       "alertFalseAlarm": {
         "title": "False alarm",
         "body": "{name} closed the emergency alert ({alertKind}) as a false alarm."
+      },
+      "adNeedsReview": {
+        "title": "An ad is waiting for review",
+        "body": "Check it in the review queue, then approve it or reject it with a reason. It does not show in search until an admin approves it."
       }
     },
     "dueRuleDefault": "by the 15th of the next month (the law's rule)",
@@ -1768,7 +1772,8 @@
     "buttonMaintenance": "Open the maintenance request",
     "buttonNotice": "Open the notice",
     "buttonAlert": "Open the alert",
-    "footerAlert": "Emergency alerts are always emailed, even when other emails are turned off. Your notification settings:"
+    "footerAlert": "Emergency alerts are always emailed, even when other emails are turned off. Your notification settings:",
+    "buttonReview": "Open the review queue"
   },
   "Saved": {
     "title": "Saved ads",
