@@ -6,7 +6,7 @@ Rules:
 - Every way into the queue counts: a new ad, an edit of a live ad that sets off a check, and a photo that is also on another ad.
 - The admin who posted the ad is not told (nobody can approve their own ad), and neither are suspended admins.
 - No repeats: when the poster takes the ad back and sends it in again while an admin's notification is still unread, that admin gets nothing new.
-- When one admin decides, the other admins' unread notifications about that ad are marked read, and emails not sent yet are skipped.
+- When one admin decides, the other admins' unread notifications about that ad are marked read, and emails not sent yet are skipped. The same happens when the poster takes the ad back, fixes it and it goes live without a check.
 - The switch **Send my notifications by email too** on the Notifications page works for these emails like for the others.
 
 Database: `supabase/migrations/20261223200000_admin_review_alerts.sql` (one new notification type and a new version of the function `notify_listing_change`; no new table). It is safe to run twice, and the live site keeps working with it before the merge (the live site's bell shows the new notifications without proper text until then).
@@ -53,7 +53,8 @@ select
 ## 4. Ads that need no check, and edits
 | # | Step | Expected |
 |---|---|---|
-| 4.1 | N: post an ad for `2A` with a made-up phone number and photos no other ad uses | It goes live at once. No admin notification or email |
+| 4.1 | N: post an ad for `2A` with a made-up phone number and photos no other ad uses | It goes live at once. No admin notification or email. If it waits instead, a check found something: ADM sees it in the review queue under **Why it is here** (often a photo that is also on another ad, or a number another member uses). Go on with 4.1b |
+| 4.1b | Only if 4.1 waited. N: **Take back and edit**, change what was found (new photos or another number), and send it in | It goes live at once. ADM and ADM2 get nothing new, and their notification about this ad is now read |
 | 4.2 | N: edit this live ad and write a phone number in the description, **Save** | The ad waits for review, and ADM and ADM2 get a notification and an email |
 
 ## 5. Emails off, phone, language
@@ -67,4 +68,4 @@ select
 - Run **Query B** of `docs/testing/demo-setup.md`. No new step is needed: these notifications go with their ad. Expected: only the demo data is left.
 - After the merge and a green production deploy: open the live site as ADM and check that the bell opens without errors.
 
-Checked before the pull request (2026-12-23): typecheck, lint and production build; all migrations on a local Postgres 16, this one run twice; 33 database checks (who is told, no repeats, both decisions, a ban, an admin's own ad, a trusted member's ad, a small and a flagged edit, emails off, read rights); both emails rendered in Bangla and English.
+Checked before the pull request (2026-12-23): typecheck, lint and production build; all migrations on a local Postgres 16, this one run twice; 37 database checks (who is told, no repeats, an ad taken back and fixed, both decisions, a ban, an admin's own ad, a trusted member's ad, a small and a flagged edit, emails off, read rights); both emails rendered in Bangla and English.

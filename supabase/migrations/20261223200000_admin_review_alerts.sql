@@ -14,7 +14,9 @@
 --    (the poster took it back and sent it in again), nothing new is sent.
 -- 3. When an admin decides (approve or reject), the other admins' unread
 --    ones about that ad are marked read, and their emails that were not
---    sent yet are skipped, so two admins do not check the same ad.
+--    sent yet are skipped, so two admins do not check the same ad. The same
+--    happens when the poster takes the ad back, fixes it and it goes live
+--    without a check.
 --
 -- No new table. Safe to run twice. It only adds: the live site's code keeps
 -- working while this has run on the database and the code is not merged yet.
@@ -78,8 +80,9 @@ begin
     return null;
   end if;
 
-  -- An admin decided: nothing is left to check, for any admin.
-  if old.status = 'pending_review' and new.status in ('active', 'rejected') then
+  -- An admin decided, or the poster took the ad back, fixed it and it went
+  -- live without a check: nothing is left to do, for any admin.
+  if new.status in ('active', 'rejected') then
     update public.notification_emails e
     set status = 'skipped', last_error = 'reviewed'
     from public.notifications n
